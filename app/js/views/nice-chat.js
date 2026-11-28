@@ -19,6 +19,12 @@ const NiceChatView = (() => {
   let _onStore = null;
   let _onModels = null;
   let _draft = {};          // per-place text not sent yet, so a redraw keeps it
+  let _files = {};          // per-place files added for the next prompt
+  // The files a prompt went out with, by its message id, for its reply and
+  // a retry this visit. The chat saves only their names: a file's contents
+  // would soon fill the browser's storage.
+  const _sentFiles = new Map();
+  let _rec = null;          // the recording in progress: { sr }
 
   // Replies on their way, by chat: { gen, stop }. A newer send or Stop
   // bumps nothing here; Stop marks the turn so its reply is dropped.
@@ -175,7 +181,13 @@ const NiceChatView = (() => {
   }
 
   function _msgHTML(chat, m) {
-    if (m.role === 'user') return `<div class="nc-msg nc-msg-user" data-id="${_attr(m.id)}"><div class="nc-bubble">${_esc(m.text)}</div></div>`;
+    if (m.role === 'user') {
+      const files = (m.files || []).length
+        ? `<div class="nc-msg-files">${m.files.map(f => `<span class="nc-file">${_fileIcon(f.kind)}<span class="nc-file-name">${_esc(f.name)}</span></span>`).join('')}</div>`
+        : '';
+      const bubble = m.text ? `<div class="nc-bubble">${_esc(m.text)}</div>` : '';
+      return `<div class="nc-msg nc-msg-user" data-id="${_attr(m.id)}">${files}${bubble}</div>`;
+    }
     const who = `<div class="nc-who">${_esc(_label(m.model || _chatModel(chat)))}</div>`;
     let body;
     if (m.status === 'pending') body = `<p class="nc-working"><span class="status-dot dot-a" aria-hidden="true"></span>Thinking…</p>`;
@@ -183,6 +195,14 @@ const NiceChatView = (() => {
     else if (m.status === 'error') body = `<p class="nc-note"><span class="status-dot dot-r" aria-hidden="true"></span>${_esc(m.text || 'Something went wrong.')}</p><button type="button" class="nc-retry" data-act="retry" data-id="${_attr(m.id)}">Retry</button>`;
     else body = `<div class="nc-md">${_md(m.text)}</div>`;
     return `<div class="nc-msg nc-msg-assistant" data-id="${_attr(m.id)}">${who}${body}</div>`;
+  }
+
+  function _fileIcon(kind) {
+    return Utils.icon(kind === 'image' ? 'image' : kind === 'text' ? 'file-text' : 'file', 'icon-xs');
+  }
+
+  function _filesHTML() {
+    return (_files[_place()] || []).map(f => `<span class="nc-file${f.reading ? ' is-reading' : ''}">${_fileIcon(f.kind)}<span class="nc-file-name">${_esc(f.name)}</span><button type="button" class="nc-file-x" data-act="unfile" data-id="${_attr(f.id)}" aria-label="Remove ${_attr(f.name)}">${Utils.icon('x', 'icon-xs')}</button></span>`).join('');
   }
 
   function _modelPickHTML(chat) {
@@ -199,11 +219,15 @@ const NiceChatView = (() => {
     const where = _route.kind === 'project' ? 'Start a chat in this project…' : chat ? 'Reply…' : 'Ask NICE…';
     return `<div class="nc-dock">
       <form class="nc-prompt" id="nc-prompt" autocomplete="off">
+        <div class="nc-files" id="nc-files">${_filesHTML()}</div>
         <label class="sr-only" for="nc-input">Message</label>
         <textarea class="nc-input" id="nc-input" rows="1" placeholder="${_attr(where)}">${_esc(_draft[_place()] || '')}</textarea>
         <div class="nc-toolbar">
+          <button type="button" class="nc-btn nc-add" id="nc-add" aria-label="Add files" title="Add files">${Utils.icon('plus', 'icon-sm')}</button>
+          <input type="file" id="nc-file" multiple hidden>
           <span class="nc-toolbar-gap"></span>
           <span class="nc-model" id="nc-model-wrap">${_modelPickHTML(chat)}</span>
+          ${_speech() ? `<button type="button" class="nc-btn nc-mic" id="nc-mic" aria-label="Record (press and hold)" aria-pressed="false" title="Press and hold to record">${Utils.icon('mic', 'icon-sm')}</button>` : ''}
           ${busy
             ? `<button type="button" class="nc-btn nc-stop" id="nc-stop" aria-label="Stop">${Utils.icon('x', 'icon-sm')}</button>`
             : `<button type="submit" class="nc-btn nc-send" id="nc-send" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></button>`}
@@ -224,6 +248,28 @@ const NiceChatView = (() => {
     });
     input.addEventListener('input', () => { _draft[_place()] = input.value; _grow(input); });
     _el.querySelector('#nc-stop')?.addEventListener('click', () => _stop(_route.id));
+    const picker = _el.querySelector('#nc-file');
+    _el.querySelector('#nc-add')?.addEventListener('click', () => picker?.click());
+    picker?.addEventListener('change', () => { const list = [...picker.files]; picker.value = ''; _addFiles(list); });
+    form.addEventListener('dragover', (e) => {
+      if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
+      e.preventDefault();
+      form.classList.add('is-drop');
+    });
+    form.addEventListener('dragleave', (e) => { if (!form.contains(e.relatedTarget)) form.classList.remove('is-drop'); });
+    form.addEventListener('drop', (e) => {
+      form.classList.remove('is-drop');
+      if (!e.dataTransfer?.files?.length) return;
+      e.preventDefault();
+      _addFiles([...e.dataTransfer.files]);
+    });
+    input.addEventListener('paste', (e) => {
+      const list = [...(e.clipboardData?.files || [])];
+      if (!list.length) return;
+      e.preventDefault();
+      _addFiles(list);
+    });
+    _wireMic();
     _mountModel();
     // Never pull focus out of a box the user is typing in elsewhere (a
     // sidebar rename that started before this page drew).
@@ -244,6 +290,163 @@ const NiceChatView = (() => {
     if (!btn || !_el.contains(btn)) return;
     if (btn.dataset.act === 'new-project') newProject();
     else if (btn.dataset.act === 'retry') _retry(_route.id, btn.dataset.id);
+    else if (btn.dataset.act === 'unfile') {
+      const place = _place();
+      _files[place] = (_files[place] || []).filter(f => f.id !== btn.dataset.id);
+      _paintFiles();
+      _el.querySelector('#nc-input')?.focus({ preventScroll: true });
+    }
+  }
+
+  /* ── Files ── */
+  function _tell(title, message) {
+    if (typeof Notify !== 'undefined') Notify.send({ title, message, type: 'error' });
+  }
+
+  function _read(file, how) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+      if (how === 'text') r.readAsText(file); else r.readAsDataURL(file);
+    });
+  }
+
+  let _fileSeq = 0;
+
+  // Each file takes its place in the list at once, before it is read, so
+  // the count holds across quick drops and a send waits for the reading.
+  // A file removed (or a place left) while it reads is dropped when done.
+  async function _addFiles(list) {
+    const place = _place();
+    const max = AttachmentUtils.MAX_COUNT;
+    const reads = [];
+    for (const file of list) {
+      const staged = _files[place] = _files[place] || [];
+      if (staged.length >= max) { _tell(`Up to ${max} files a message`, 'Send these first, or remove one to add another.'); break; }
+      const kind = AttachmentUtils.classify(file);
+      if (!kind) { _tell(`Can't add ${file.name}`, 'Images, PDFs, audio, video and text files can go with a message.'); continue; }
+      const cap = AttachmentUtils.maxBytes(kind);
+      if (file.size > cap) { _tell(`${file.name} is too large`, `Files like this can be up to ${Math.round(cap / 1048576)} MB.`); continue; }
+      const f = { id: 'f' + (++_fileSeq), kind, name: file.name, reading: true };
+      staged.push(f);
+      reads.push(_read(file, kind === 'text' ? 'text' : 'url').then((data) => {
+        if (kind === 'text') f.text = data; else f.dataUrl = data;
+        delete f.reading;
+      }, () => {
+        _files[place] = (_files[place] || []).filter(x => x !== f);
+        _tell(`Couldn't read ${file.name}`, 'Try adding it again.');
+      }).then(() => { if (_el && _route && _place() === place) _paintFiles(); }));
+    }
+    if (_el && _route && _place() === place) _paintFiles();
+    await Promise.all(reads);
+  }
+
+  function _paintFiles() {
+    const box = _el && _el.querySelector('#nc-files');
+    if (box) box.innerHTML = _filesHTML();
+  }
+
+  const _KIND_WORDS = { image: 'images', pdf: 'PDFs', audio: 'audio', video: 'video' };
+
+  // What the model can't read among the files, in words, or null. The
+  // desktop app passes a model on the user's own key images only.
+  function _unreadable(model, files) {
+    if (!files || !files.length) return null;
+    if (_ownKey(model)) {
+      const other = files.find(f => f.kind !== 'image' && f.kind !== 'text');
+      return other ? _KIND_WORDS[other.kind] : null;
+    }
+    const entry = (typeof ModelCatalog !== 'undefined' && ModelCatalog.getById) ? ModelCatalog.getById(_canon(model)) : null;
+    if (!entry) return null;
+    for (const f of files) {
+      const cap = AttachmentUtils.requiredCapability(f.kind);
+      if (cap && !entry[cap]) return _KIND_WORDS[f.kind];
+    }
+    return null;
+  }
+
+  /* ── Recording: hold the mic to speak into the box ── */
+  function _speech() {
+    if (typeof window === 'undefined') return null;
+    // The desktop app's Chromium has the API but no speech service behind it.
+    if (window.NiceDesktop) return null;
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  }
+
+  function _wireMic() {
+    const btn = _el.querySelector('#nc-mic');
+    if (!btn) return;
+    if (_rec) { btn.classList.add('is-rec'); btn.setAttribute('aria-pressed', 'true'); }
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      try { btn.setPointerCapture(e.pointerId); } catch {}
+      _startRec();
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => btn.addEventListener(t, _stopRec));
+    const hold = (e) => e.key === ' ' || e.key === 'Enter';
+    btn.addEventListener('keydown', (e) => { if (!hold(e)) return; e.preventDefault(); if (!e.repeat) _startRec(); });
+    btn.addEventListener('keyup', (e) => { if (!hold(e)) return; e.preventDefault(); _stopRec(); });
+  }
+
+  function _startRec() {
+    if (_rec) return;
+    const SR = _speech();
+    const input = _el && _el.querySelector('#nc-input');
+    if (!SR || !input) return;
+    const sr = new SR();
+    sr.lang = (typeof navigator !== 'undefined' && navigator.language) || 'en-US';
+    sr.interimResults = true;
+    sr.continuous = true;
+    const base = input.value.replace(/\s+$/, '');
+    const rec = _rec = { sr };
+    const mark = (on) => {
+      const b = _el && _el.querySelector('#nc-mic');
+      if (!b) return;
+      b.classList.toggle('is-rec', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    };
+    sr.onresult = (ev) => {
+      let said = '';
+      for (let i = 0; i < ev.results.length; i++) said += ev.results[i][0].transcript;
+      said = said.trim();
+      const box = _el && _el.querySelector('#nc-input');
+      if (!box) return;
+      box.value = base + (base && said ? ' ' : '') + said;
+      _draft[_place()] = box.value;
+      _grow(box);
+    };
+    sr.onerror = (ev) => {
+      const why = ev && ev.error;
+      if (why === 'not-allowed' || why === 'service-not-allowed') _tell('Microphone blocked', 'Allow microphone access for NICE to record.');
+      else if (why === 'network') _tell('Recording didn\'t work', 'The speech service could not be reached.');
+      else if (why !== 'no-speech' && why !== 'aborted') _tell('Recording didn\'t work', 'Try again.');
+    };
+    // A release anywhere ends it, even once a redraw has swapped the button.
+    const release = (e) => { if (e.type === 'pointerup' || e.key === ' ' || e.key === 'Enter') _stopRec(); };
+    window.addEventListener('pointerup', release, true);
+    window.addEventListener('keyup', release, true);
+    window.addEventListener('blur', _stopRec);
+    rec.done = () => {
+      window.removeEventListener('pointerup', release, true);
+      window.removeEventListener('keyup', release, true);
+      window.removeEventListener('blur', _stopRec);
+    };
+    sr.onend = () => {
+      rec.done();
+      if (_rec === rec) _rec = null;
+      mark(false);
+      // Back to the box, but not on a touch screen, where it pops the keyboard.
+      const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+      if (!touch) _el?.querySelector('#nc-input')?.focus({ preventScroll: true });
+    };
+    mark(true);
+    try { sr.start(); } catch { rec.done(); _rec = null; mark(false); }
+  }
+
+  function _stopRec() {
+    if (_rec) { try { _rec.sr.stop(); } catch {} }
   }
 
   function _grow(input) {
@@ -333,7 +536,10 @@ const NiceChatView = (() => {
     const input = _el && _el.querySelector('#nc-input');
     if (!input) return;
     const text = input.value.trim();
-    if (!text) return;
+    const place = _place();
+    const files = _files[place] || [];
+    if (!text && !files.length) return;
+    if (files.some(f => f.reading)) { _tell('Still reading files', 'Send again in a moment.'); return; }
     const model = _pickedModel();
     // NICE's own models need a sign-in; the text stays in the box for after.
     if (!_ownKey(model) && !_signedIn()) {
@@ -341,25 +547,37 @@ const NiceChatView = (() => {
       return;
     }
     if (_route.kind === 'chat' && _turns.has(_route.id)) return;
+    // A model that can't read a file says so before anything goes out.
+    const cant = _unreadable(model, files);
+    if (cant) { _tell(`${_label(model)} can't read ${cant}`, 'Pick a model that can, or remove the file.'); return; }
     let chatId = _route.kind === 'chat' ? _route.id : null;
-    delete _draft[_place()];
+    delete _draft[place];
+    delete _files[place];
     input.value = '';
+    _paintFiles();
     if (!chatId) {
       const chat = ChatStore.createChat({ projectId: _route.kind === 'project' ? _route.id : null, model });
       chatId = chat.id;
     }
-    ChatStore.addMessage(chatId, { role: 'user', text });
+    const sent = ChatStore.addMessage(chatId, { role: 'user', text, files: files.map(f => ({ name: f.name, kind: f.kind })) });
+    if (sent && files.length) _sentFiles.set(sent.id, files);
     _reply(chatId, model);
     if (_route.kind !== 'chat') Router.navigate('#/chat/' + encodeURIComponent(chatId));
   }
 
   // The conversation so far, as the model reads it: finished turns only.
-  function _history(chatId, uptoId) {
+  // Files are named in the text: "Attached" only for the turn being
+  // answered while its files go with it, otherwise as gone before.
+  function _history(chatId, uptoId, answering) {
     const out = [];
     for (const m of ChatStore.messages(chatId)) {
       if (m.id === uptoId) break;
       if (m.role === 'assistant' && m.status) continue;
-      out.push({ role: m.role, content: m.text });
+      const names = (m.files || []).map(f => f.name).join(', ');
+      const named = !names ? ''
+        : (m.id === answering && _sentFiles.has(m.id)) ? `(Attached: ${names})`
+        : `(Attached earlier, not sent again: ${names})`;
+      out.push({ role: m.role, content: [m.text, named].filter(Boolean).join('\n\n') });
     }
     // A user turn whose reply failed or stopped leaves two user turns in a
     // row; providers want them to alternate, so the earlier ones merge.
@@ -389,7 +607,9 @@ const NiceChatView = (() => {
     _turns.set(chatId, turn);
     if (_el && _route && _route.kind === 'chat' && _route.id === chatId) _paintSend(ChatStore.chat(chatId));
 
-    const history = _history(chatId, pending.id);
+    const asked = _askedBy(chatId, pending.id);
+    const attachments = asked ? _sentFiles.get(asked.id) : null;
+    const history = _history(chatId, pending.id, asked && asked.id);
     const prompt = history.length && history[history.length - 1].role === 'user' ? history.pop().content : '';
     let result = null, failure = null;
     try {
@@ -397,12 +617,13 @@ const NiceChatView = (() => {
         { id: null, name: 'NICE', config: { llm_engine: model, system_prompt: _systemPrompt() } },
         { tools: [], maxSteps: 1, history, shouldStop: () => turn.stop },
       );
-      result = await convo.send(prompt);
+      result = await convo.send(prompt, attachments || undefined);
     } catch (e) { failure = e; }
 
     if (_turns.get(chatId) === turn) _turns.delete(chatId);
-    if (!ChatStore.chat(chatId)) return;
-    if (turn.stop || (result && result.stopped)) {
+    // Stop already marked this reply; a retry may own the message by now.
+    if (turn.stop || !ChatStore.chat(chatId)) return;
+    if (result && result.stopped) {
       ChatStore.updateMessage(chatId, pending.id, { status: 'stopped', text: '' });
     } else if (failure || !result || result.error || !String(result.text || '').trim()) {
       const why = failure ? (failure.message || String(failure))
@@ -411,8 +632,17 @@ const NiceChatView = (() => {
       ChatStore.updateMessage(chatId, pending.id, { status: 'error', text: why });
     } else {
       ChatStore.updateMessage(chatId, pending.id, { status: null, text: result.text });
+      if (asked) _sentFiles.delete(asked.id); // answered: no Retry needs them
     }
     if (_el && _route && _route.kind === 'chat' && _route.id === chatId) _paintSend(ChatStore.chat(chatId));
+  }
+
+  // The user message a reply answers: the last one before it.
+  function _askedBy(chatId, replyId) {
+    const msgs = ChatStore.messages(chatId);
+    const at = msgs.findIndex(m => m.id === replyId);
+    for (let i = (at < 0 ? msgs.length : at) - 1; i >= 0; i--) if (msgs[i].role === 'user') return msgs[i];
+    return null;
   }
 
   function _stop(chatId) {
@@ -434,6 +664,14 @@ const NiceChatView = (() => {
       if (typeof AuthModal !== 'undefined' && AuthModal.open) AuthModal.open('Sign in to chat with ' + _label(model));
       return;
     }
+    const asked = _askedBy(chatId, replyId);
+    // Files go by name only once the page has gone, so a retry can't send them.
+    if (asked && (asked.files || []).length && !_sentFiles.has(asked.id)) {
+      _tell('The files are no longer here', 'Add them again in a new message to ask about them.');
+      return;
+    }
+    const cant = _unreadable(model, asked && _sentFiles.get(asked.id));
+    if (cant) { _tell(`${_label(model)} can't read ${cant}`, 'Pick a model that can, then retry.'); return; }
     _reply(chatId, model, replyId);
   }
 
@@ -450,6 +688,7 @@ const NiceChatView = (() => {
   }
 
   function destroy() {
+    if (_rec) { const rec = _rec; _rec = null; rec.done && rec.done(); try { rec.sr.abort(); } catch {} }
     if (_onStore) document.removeEventListener(ChatStore.EVENT, _onStore);
     if (_onModels && typeof OwnKeys !== 'undefined' && OwnKeys.EVENT) document.removeEventListener(OwnKeys.EVENT, _onModels);
     if (_el) { _el.removeEventListener('click', _onClick); _el.classList.remove('view-no-scroll'); }
@@ -460,7 +699,7 @@ const NiceChatView = (() => {
     _route = null;
   }
 
-  function _resetForTest() { _turns.clear(); _draft = {}; }
+  function _resetForTest() { _turns.clear(); _draft = {}; _files = {}; _sentFiles.clear(); }
 
   return { title, render, destroy, newProject, newChat, _resetForTest };
 })();

@@ -11435,6 +11435,28 @@ body.preview-active .nice-ai {
 }
 .nc-toolbar-gap { flex:1; }
 .nc-model { min-width:0; }
+.nc-files { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+.nc-files:empty { display:none; }
+.nc-file {
+  display:inline-flex; align-items:center; gap:6px; max-width:240px; padding:4px 10px;
+  border:1px solid var(--border); border-radius:999px; background:transparent;
+  color:var(--text-muted); font-size:var(--text-xs); line-height:var(--lh-snug);
+}
+.nc-file:has(.nc-file-x) { padding-right:2px; }
+.nc-file.is-reading { opacity:.6; }
+.nc-file-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.nc-file-x {
+  display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;
+  width:24px; height:24px; padding:0; border:0; border-radius:50%;
+  background:transparent; color:inherit; cursor:pointer;
+}
+.nc-file-x:hover { color:var(--text); background:var(--tint, var(--surface2)); }
+.nc-file-x:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+.nc-msg-files { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; margin-bottom:6px; }
+.nc-prompt.is-drop { border-color:var(--border-hi, var(--text-muted)); }
+/* Held down to record: no text selection or touch menu while held. */
+.nc-mic { touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.nc-mic.is-rec { background:var(--accent); border-color:var(--accent); color:var(--on-accent, #fff); }
 .nc-model .bp-cselect-trigger { height:30px; font-size:var(--text-sm); }
 .nc-model-name { color:var(--text-muted); font-size:var(--text-sm); }
 .nc-btn {
