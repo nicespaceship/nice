@@ -294,7 +294,8 @@ function _anthropicBody(model, body) {
     })).filter(m => m.content.length),
   };
   if (system) out.system = system;
-  if (typeof body.temperature === 'number') out.temperature = body.temperature;
+  // Opus 4.7 and the Claude 5.x models refuse a temperature.
+  if (typeof body.temperature === 'number' && !/^claude-(opus-4-7|[a-z]+-5)/.test(String(model || ''))) out.temperature = body.temperature;
   if (Array.isArray(body.tools) && body.tools.length) {
     out.tools = body.tools.map(t => ({ name: t.name, description: t.description || '', input_schema: t.parameters || { type: 'object', properties: {} } }));
   }
@@ -396,7 +397,7 @@ function _geminiBody(body, model) {
   const out = { contents, generationConfig: {} };
   if (system) out.systemInstruction = { parts: [{ text: system }] };
   // Gemini 3 is meant to run at its default temperature.
-  if (typeof body.temperature === 'number' && !/^gemini-[3-9]/.test(String(model || ''))) out.generationConfig.temperature = body.temperature;
+  if (typeof body.temperature === 'number' && !/^gemini-([3-9]|\d\d)/.test(String(model || ''))) out.generationConfig.temperature = body.temperature;
   // Thinking models (2.5 and later) spend from the same budget as the answer.
   out.generationConfig.maxOutputTokens = body.max_tokens || (/^gemini-(2\.5|[3-9])/.test(String(model || '')) ? 32768 : 8192);
   if (Array.isArray(body.tools) && body.tools.length) {

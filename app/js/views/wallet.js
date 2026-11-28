@@ -145,7 +145,7 @@ const WalletView = (() => {
             <div class="wallet-info-card">
               <span class="wallet-info-icon"><svg class="icon" fill="none" stroke="currentColor" stroke-width="1.5" style="width:24px;height:24px"><use href="#icon-zap"/></svg></span>
               <span class="wallet-info-title">Weighted by model</span>
-              <span class="wallet-info-desc">1 token ≈ 1 standard message. Sonnet = 3 tokens. Opus = 10. o3 = 15.</span>
+              <span class="wallet-info-desc">1 token ≈ 1 standard message. Sonnet = ${TokenConfig.weightFor('claude-4-6-sonnet')} tokens. Opus = ${TokenConfig.weightFor('claude-4-7-opus')}. GPT-6.2 Sol = ${TokenConfig.weightFor('openai-o3')}.</span>
             </div>
             <div class="wallet-info-card">
               <span class="wallet-info-icon"><svg class="icon" fill="none" stroke="currentColor" stroke-width="1.5" style="width:24px;height:24px"><use href="#icon-bot"/></svg></span>
