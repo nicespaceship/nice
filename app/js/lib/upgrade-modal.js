@@ -54,13 +54,13 @@ const UpgradeModal = (() => {
             </tr>
             <tr>
               <th>Free models</th>
-              <td>Gemini 2.5 Flash</td>
-              <td>Gemini 2.5 Flash</td>
+              <td>Gemini 3.5 Flash-Lite</td>
+              <td>Gemini 3.5 Flash-Lite</td>
             </tr>
             <tr>
               <th>Standard models</th>
               <td>—</td>
-              <td><strong>6 models</strong> (GPT-5 mini, GPT-OSS, Grok 4.3, DeepSeek, Kimi, Nemotron)</td>
+              <td><strong>6 models</strong> (GPT-6 Luna, GPT-OSS, Grok 4.7, DeepSeek, Kimi, Nemotron)</td>
             </tr>
             <tr>
               <th>Monthly tokens</th>
@@ -75,12 +75,12 @@ const UpgradeModal = (() => {
             <tr>
               <th>Claude add-on</th>
               <td>—</td>
-              <td>+$9.99/mo for Claude 4.6 Sonnet & Opus</td>
+              <td>+$9.99/mo for Claude Sonnet 5.5 & Opus 5.5</td>
             </tr>
             <tr>
               <th>Premium add-on</th>
               <td>—</td>
-              <td>+$9.99/mo for GPT-5.4 Pro, o3, Gemini 2.5 Pro</td>
+              <td>+$9.99/mo for GPT-6.2 Astra, GPT-6.2 Sol, Gemini 4 Carbon</td>
             </tr>
           </tbody>
         </table>

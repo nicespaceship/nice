@@ -10259,7 +10259,7 @@ body.preview-active .nice-ai {
 .cd-agent-role { font-family:var(--font-b, Inter, sans-serif); font-size:.7rem; font-weight:var(--fw-medium); letter-spacing:var(--tracking-caps); }
 .cd-agent-badges { display:flex; align-items:center; gap:4px; flex-shrink:0; }
 .cd-model-badge { font-family:var(--font-b, Inter, sans-serif); font-size:var(--text-xs); padding:2px 6px; border-radius:4px; background:color-mix(in srgb, var(--mono, #a5b4fc) 10%, transparent); color:var(--accent, #a5b4fc); white-space:nowrap; }
-.cd-model-badge.premium { background:color-mix(in srgb, var(--mono, #fbbf24) 10%, transparent); color:var(--mono, #fbbf24); }
+.cd-model-badge.premium, .cd-model-badge.claude { background:color-mix(in srgb, var(--mono, #fbbf24) 10%, transparent); color:var(--mono, #fbbf24); }
 .cd-agent-expand, .cd-agent-remove { background:none; border:none; color:var(--text-muted, #666); cursor:pointer; font-size:.85rem; padding:2px 4px; line-height:1; }
 .cd-agent-expand:hover { color:var(--accent, #a5b4fc); }
 .cd-agent-remove:hover { color:var(--mono, #f87171); }

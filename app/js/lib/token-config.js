@@ -40,14 +40,14 @@ const TokenConfig = (() => {
     claude: {
       id: 'claude',
       label: 'Claude',
-      description: 'Claude add-on — Sonnet 4.6, Opus 4.7.',
+      description: 'Claude add-on: Sonnet 5.5, Opus 5.5.',
       monthlyAllowance: 500,        // Claude add-on grants this every billing cycle
       requiresAddon: 'claude',
     },
     premium: {
       id: 'premium',
       label: 'Premium',
-      description: 'Premium add-on — GPT-6.2 Astra, GPT-6.2 Sol, Gemini 4 Carbon.',
+      description: 'Premium add-on: GPT-6.2 Astra, GPT-6.2 Sol, Gemini 4 Carbon.',
       monthlyAllowance: 500,        // Premium add-on grants this every billing cycle
       requiresAddon: 'premium',
     },
@@ -75,14 +75,11 @@ const TokenConfig = (() => {
 
     // ── Standard pool (Pro plan, no add-on)
     'gpt-5-mini':         { pool: 'standard', weight: 1,  tier: 'standard', pricing: { input: 0.10,  output: 0.50   } },
-    // gpt-oss-120b and grok-4-3 replaced llama-4-scout and grok-4-1-fast
-    // 2026-07-26 (Groq deprecated Scout 2026-06-17; xAI retires 4.1 Fast
-    // 2026-08-15). Rates from Groq and xAI pricing pages 2026-07-26; Grok
-    // 4.3 costs 6x the old Grok input rate, hence weight 3.
+    // Rates below are the 2026-11-28 lineup's (OpenRouter's list prices for
+    // the model each id now runs; see model-catalog.js). Grok 4.7 and Kimi
+    // K3.1 Pro cost several times the other standard models, hence weight 3.
     'gpt-oss-120b':       { pool: 'standard', weight: 1,  tier: 'standard', pricing: { input: 0.15,  output: 0.60   } },
     'grok-4-3':           { pool: 'standard', weight: 3,  tier: 'standard', pricing: { input: 2.00,  output: 6.00   } },
-    // Rates below fetched from provider pricing pages 2026-07-25 (DeepSeek +
-    // Moonshot first-party APIs, Nemotron via NVIDIA's hosted NIM endpoint).
     'deepseek-v4-flash':  { pool: 'standard', weight: 1,  tier: 'standard', pricing: { input: 0.15,  output: 0.60   } },
     'kimi-k2-6':          { pool: 'standard', weight: 3,  tier: 'standard', pricing: { input: 0.24,  output: 8.40   } },
     'nemotron-3-super':   { pool: 'standard', weight: 1,  tier: 'standard', pricing: { input: 0.09,  output: 0.45   } },

@@ -358,7 +358,7 @@
           <tr><td>GPT-6 Luna</td><td>OpenAI</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Low-cost reliable workhorse</td></tr>
           <tr><td>GPT-OSS 120B</td><td>OpenAI</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Open-weights frontier reasoning on Groq silicon</td></tr>
           <tr><td>Grok 4.7</td><td>xAI</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>1M context, always-on reasoning, real-time research</td></tr>
-          <tr><td>DeepSeek V4 Flash</td><td>DeepSeek</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Frontier open-source intelligence, 1M context</td></tr>
+          <tr><td>DeepSeek V4.1 Flash</td><td>DeepSeek</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Frontier open-source intelligence, 1M context</td></tr>
           <tr><td>Kimi K3.1 Pro</td><td>Moonshot AI</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Agentic open-source model for long-horizon work</td></tr>
           <tr><td>Nemotron 3.5 Super</td><td>NVIDIA</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Efficient open reasoning, 12B active parameters</td></tr>
           <tr><td>Claude Sonnet 5.5</td><td>Anthropic</td><td><span class="docs-badge docs-badge-pro">Claude</span></td><td>Best balance of speed, cost, and reasoning</td></tr>

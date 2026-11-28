@@ -45,7 +45,7 @@ const PROVIDERS = {
   // The reasoner's thinking has its own rules for tool calls across steps,
   // which this does not handle yet.
   deepseek: { label: 'DeepSeek', kind: 'openai', base: 'https://api.deepseek.com', chatModel: (id) => !/reasoner/.test(id), sees: () => false },
-  // The addresses nice-ai and model-watch call. Kimi K2.6 takes only its
+  // The addresses nice-ai and model-watch call. Kimi takes only its
   // default temperature, so none is sent. The thinking models keep their
   // reasoning across tool calls, which this does not carry yet.
   moonshot: {
@@ -342,7 +342,7 @@ function _openaiBody(p, model, body) {
   const req = { model, messages: out };
   // OpenAI's reasoning models take max_completion_tokens and only the
   // default temperature.
-  const reasoning = p.newParams && /^(o\d|gpt-5)/.test(model);
+  const reasoning = p.newParams && /^(o\d|gpt-[5-9])/.test(model);
   // Reasoning spends from the same budget as the answer.
   // Older GPT-4 and 3.5 models stop at 4096.
   const maxOut = body.max_tokens || (reasoning ? 32000 : /^gpt-(3\.5|4)(-turbo|-\d|$)/.test(model) ? 4096 : 8192);
@@ -396,7 +396,7 @@ function _geminiBody(body, model) {
   const out = { contents, generationConfig: {} };
   if (system) out.systemInstruction = { parts: [{ text: system }] };
   // Gemini 3 is meant to run at its default temperature.
-  if (typeof body.temperature === 'number' && !/^gemini-3/.test(String(model || ''))) out.generationConfig.temperature = body.temperature;
+  if (typeof body.temperature === 'number' && !/^gemini-[3-9]/.test(String(model || ''))) out.generationConfig.temperature = body.temperature;
   // Thinking models (2.5 and later) spend from the same budget as the answer.
   out.generationConfig.maxOutputTokens = body.max_tokens || (/^gemini-(2\.5|[3-9])/.test(String(model || '')) ? 32768 : 8192);
   if (Array.isArray(body.tools) && body.tools.length) {

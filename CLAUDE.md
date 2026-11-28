@@ -497,8 +497,8 @@ Attachment capability flags (`vision` / `pdf` / `audio` / `video`) live on each 
 |-------|----------|------|--------|-----|-------|-------|-------|
 | Gemini 3.5 Flash-Lite (`gemini-2-5-flash`) | Google | Free | ✓ | ✓ | ✓ | ✓ | Default for all users; attachment fallback target. Replaced Gemini 2.5 Flash 2026-11-28 (Google retires it 2026-12-01) |
 | Gemini 4 Carbon (`gemini-2-5-pro`) | Google | Premium | ✓ | ✓ | ✓ | ✓ | Replaced Gemini 2.5 Pro 2026-11-28 |
-| Claude Sonnet 5.5 (`claude-4-6-sonnet`) | Anthropic | Claude | ✓ | ✓ | ✗ | ✗ | Replaced Sonnet 4.6 2026-11-28 |
-| Claude Opus 5.5 (`claude-4-7-opus`) | Anthropic | Claude | ✓ | ✓ | ✗ | ✗ | Replaced Opus 4.7 2026-11-28; sent without temperature |
+| Claude Sonnet 5.5 (`claude-4-6-sonnet`) | Anthropic | Claude | ✓ | ✓ | ✗ | ✗ | Replaced Sonnet 4.6 2026-11-28. The Claude 5.x models take no temperature and no forced tool choice, so nice-ai sends neither; Gemini 3 and later go at their default temperature too |
+| Claude Opus 5.5 (`claude-4-7-opus`) | Anthropic | Claude | ✓ | ✓ | ✗ | ✗ | Replaced Opus 4.7 2026-11-28 |
 | GPT-6 Luna (`gpt-5-mini`) | OpenAI | Standard | ✓ | ✗ | ✗ | ✗ | Replaced GPT-5 mini 2026-11-28 (retires 2026-12-11) |
 | GPT-6.2 Astra (`gpt-5-4-pro`) | OpenAI | Premium | ✓ | ✗ | ✗ | ✗ | Replaced GPT-5.4 Pro 2026-11-28; flagship, highest premium weight |
 | GPT-6.2 Sol (`openai-o3`) | OpenAI | Premium | ✓ | ✗ | ✗ | ✗ | Replaced o3 2026-11-28 (retires 2026-12-11) |

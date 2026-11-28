@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 
 describe('ToolRegistry', () => {
   describe('core API', () => {
@@ -327,6 +327,28 @@ describe('ToolRegistry', () => {
       });
       expect(result.result).toBe(42);
       expect(prompted).toBe(false);
+    });
+  });
+
+  // nice-ai reads model, system, max_tokens and temperature from the top of
+  // the body; a systemPrompt or config field never reaches the model.
+  describe('nice-ai calls', () => {
+    afterEach(() => { delete SB.functions; });
+
+    it.each([
+      ['code-gen', { prompt: 'a sum function', language: 'python' }, 2048],
+      ['summarize', { text: 'Long text.' }, 1024],
+    ])('%s sends its system prompt and the free model at the top level', async (id, input, maxTokens) => {
+      const invoke = vi.fn(async () => ({ data: { content: [{ type: 'text', text: 'ok' }] }, error: null }));
+      SB.functions = { invoke };
+      await ToolRegistry.execute(id, input);
+      const [fn, { body }] = invoke.mock.calls[0];
+      expect(fn).toBe('nice-ai');
+      expect(body).toMatchObject({ model: 'gemini-2-5-flash', max_tokens: maxTokens });
+      expect(typeof body.system).toBe('string');
+      expect(body.system.length).toBeGreaterThan(0);
+      expect(body).not.toHaveProperty('systemPrompt');
+      expect(body).not.toHaveProperty('config');
     });
   });
 });
