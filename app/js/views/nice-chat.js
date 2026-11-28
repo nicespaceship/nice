@@ -14,16 +14,6 @@ const NiceChatView = (() => {
   const DEFAULT_MODEL = 'gemini-2-5-flash';
   const HISTORY_TURNS = 40;
 
-  // Quick starts under the prompt: each fills the box with a beginning.
-  const STARTS = [
-    { label: 'Research',   icon: 'search',    text: 'Research ' },
-    { label: 'Write',      icon: 'edit',      text: 'Write ' },
-    { label: 'Code',       icon: 'file-code',      text: 'Write code that ' },
-    { label: 'Analyze',    icon: 'analytics', text: 'Analyze ' },
-    { label: 'Brainstorm', icon: 'zap',       text: 'Brainstorm ideas for ' },
-    { label: 'Plan',       icon: 'task',      text: 'Make a plan to ' },
-  ];
-
   let _el = null;
   let _route = null;        // { kind: 'home' | 'project' | 'chat', id }
   let _onStore = null;
@@ -206,7 +196,6 @@ const NiceChatView = (() => {
 
   function _promptHTML(chat) {
     const busy = chat && _turns.has(chat.id);
-    const empty = !chat || !ChatStore.messages(chat.id).length;
     const where = _route.kind === 'project' ? 'Start a chat in this project…' : chat ? 'Reply…' : 'Ask NICE…';
     return `<div class="nc-dock">
       <form class="nc-prompt" id="nc-prompt" autocomplete="off">
@@ -220,9 +209,6 @@ const NiceChatView = (() => {
             : `<button type="submit" class="nc-btn nc-send" id="nc-send" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></button>`}
         </div>
       </form>
-      ${empty ? `<div class="nc-starts" role="group" aria-label="Quick starts">
-        ${STARTS.map((s, i) => `<button type="button" class="nc-start" data-start="${i}">${Utils.icon(s.icon, 'icon-sm')}<span>${_esc(s.label)}</span></button>`).join('')}
-      </div>` : ''}
     </div>`;
   }
 
@@ -238,15 +224,6 @@ const NiceChatView = (() => {
     });
     input.addEventListener('input', () => { _draft[_place()] = input.value; _grow(input); });
     _el.querySelector('#nc-stop')?.addEventListener('click', () => _stop(_route.id));
-    _el.querySelectorAll('.nc-start').forEach(b => b.addEventListener('click', () => {
-      const s = STARTS[Number(b.dataset.start)];
-      if (!s) return;
-      input.value = s.text;
-      _draft[_place()] = input.value;
-      _grow(input);
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-    }));
     _mountModel();
     // Never pull focus out of a box the user is typing in elsewhere (a
     // sidebar rename that started before this page drew).
@@ -333,7 +310,6 @@ const NiceChatView = (() => {
       ? `<button type="button" class="nc-btn nc-stop" id="nc-stop" aria-label="Stop">${Utils.icon('x', 'icon-sm')}</button>`
       : `<button type="submit" class="nc-btn nc-send" id="nc-send" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></button>`);
     toolbar.querySelector('#nc-stop')?.addEventListener('click', () => _stop(chat.id));
-    _el.querySelector('.nc-starts')?.remove();
   }
 
   function _paintModel() {

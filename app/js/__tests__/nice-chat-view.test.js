@@ -1,6 +1,6 @@
 /**
  * NiceChatView (#/, #/project/:id, #/chat/:id): the NICE chat app. Pinned here:
- *   - Home greets and offers quick starts; a project lists its chats,
+ *   - Home greets; a project lists its chats,
  *   - a signed-out send asks for a sign-in and keeps the text,
  *   - a send from Home or a project makes a chat (in that project) and opens it,
  *   - the model gets the finished turns as history and the prompt on its own,
@@ -88,12 +88,9 @@ afterEach(() => {
 });
 
 describe('NiceChatView', () => {
-  it('greets by name on Home with the quick starts', () => {
+  it('greets by name on Home', () => {
     mount('/');
     expect(el.querySelector('.nc-greeting').textContent).toMatch(/^Good (morning|afternoon|evening), ben$/);
-    expect([...el.querySelectorAll('.nc-start')].map(b => b.textContent.trim())).toEqual(['Research', 'Write', 'Code', 'Analyze', 'Brainstorm', 'Plan']);
-    el.querySelectorAll('.nc-start')[4].click();
-    expect(el.querySelector('#nc-input').value).toBe('Brainstorm ideas for ');
   });
 
   it('asks a signed-out user to sign in and keeps the text', async () => {
@@ -123,7 +120,6 @@ describe('NiceChatView', () => {
     expect(calls[0].blueprint.config.llm_engine).toBe('gemini-2-5-flash');
     expect(el.querySelector('.nc-msg-assistant .nc-who').textContent).toBe('Gemini 2.5 Flash');
     expect(el.querySelector('.nc-msg-assistant .nc-md').textContent).toBe('Hi **there**');
-    expect(el.querySelector('.nc-starts')).toBeNull();
   });
 
   it('starts a chat inside the project it was sent from, and lists it there', async () => {
