@@ -12,14 +12,14 @@ describe('BlueprintUtils.humanizeModel', () => {
     });
 
     it('humanizes Gemini family ids', () => {
-      expect(h('gemini-2.5-flash')).toBe('Gemini 2.5 Flash');
+      expect(h('gemini-2.5-flash')).toBe('Gemini 3.5 Flash-Lite');
       expect(h('gemini-2.5-pro')).toBe('Gemini 2.5 Pro');
       expect(h('gemini-2.0-flash-lite')).toBe('Gemini 2.0 Lite');
     });
 
     it('humanizes GPT family ids', () => {
       expect(h('gpt-5.2')).toBe('GPT-5.2');
-      expect(h('gpt-5-mini')).toBe('GPT-5 Mini');
+      expect(h('gpt-5-mini')).toBe('GPT-6 Luna');
       expect(h('gpt-4o')).toBe('GPT-4o');
     });
 
@@ -27,17 +27,17 @@ describe('BlueprintUtils.humanizeModel', () => {
       expect(h('grok-4')).toBe('Grok 4');
       expect(h('grok-4-1-fast')).toBe('Grok 4.1 Fast');
       expect(h('llama-4-scout')).toBe('Llama 4 Scout');
-      expect(h('grok-4-3')).toBe('Grok 4.3');
+      expect(h('grok-4-3')).toBe('Grok 4.7');
       expect(h('gpt-oss-120b')).toBe('GPT-OSS 120B');
     });
 
     it('humanizes the full 10-model catalog ids', () => {
-      expect(h('gemini-2-5-flash')).toBe('Gemini 2.5 Flash');
-      expect(h('claude-4-6-sonnet')).toBe('Claude Sonnet 4.6');
-      expect(h('claude-4-7-opus')).toBe('Claude Opus 4.7');
-      expect(h('gpt-5-4-pro')).toBe('GPT-5.4 Pro');
-      expect(h('openai-o3')).toBe('OpenAI o3');
-      expect(h('gemini-2-5-pro')).toBe('Gemini 2.5 Pro');
+      expect(h('gemini-2-5-flash')).toBe('Gemini 3.5 Flash-Lite');
+      expect(h('claude-4-6-sonnet')).toBe('Claude Sonnet 5.5');
+      expect(h('claude-4-7-opus')).toBe('Claude Opus 5.5');
+      expect(h('gpt-5-4-pro')).toBe('GPT-6.2 Astra');
+      expect(h('openai-o3')).toBe('GPT-6.2 Sol');
+      expect(h('gemini-2-5-pro')).toBe('Gemini 4 Carbon');
     });
 
     it('humanizes the nice-auto magic id', () => {
@@ -49,11 +49,11 @@ describe('BlueprintUtils.humanizeModel', () => {
     const s = BlueprintUtils.humanizeModelShort;
 
     it('returns the short form for known ids', () => {
-      expect(s('gemini-2-5-flash')).toBe('Gemini Flash');
+      expect(s('gemini-2-5-flash')).toBe('Gemini Flash-Lite');
       expect(s('claude-4-6-sonnet')).toBe('Claude Sonnet');
       expect(s('claude-4-7-opus')).toBe('Claude Opus');
-      expect(s('gpt-5-mini')).toBe('GPT-5 Mini');
-      expect(s('openai-o3')).toBe('o3');
+      expect(s('gpt-5-mini')).toBe('GPT Luna');
+      expect(s('openai-o3')).toBe('GPT Sol');
       expect(s('grok-4-1-fast')).toBe('Grok Fast');
       expect(s('llama-4-scout')).toBe('Llama Scout');
     });

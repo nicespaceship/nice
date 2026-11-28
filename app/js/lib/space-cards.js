@@ -8,7 +8,7 @@
    A conversation stays one flat message list (Utils.KEYS.aiMessages, and
    the saved conversations nice.js keeps). Tags tie messages to cards:
      prompt   { role:'user', to:['gemini-2-5-flash', 'grok-4-3'] }
-     reply    { role:'assistant', modelId:'grok-4-3', model:'Grok 4.3' }
+     reply    { role:'assistant', modelId:'grok-4-3', model:'Grok 4.7' }
    Untagged messages are NICE's own replies (slash commands, navigation,
    agent chats, missions) and sit on no card: the prompt panel's monitor
    shows them (offCard). `v: 2` marks a message written in
@@ -241,7 +241,8 @@ const SpaceCards = (() => {
     const raw = String(text).split('→').pop().trim();
     const lower = raw.toLowerCase();
     const canon = _canon(raw);
-    const hit = _catalog().find(m => m.id === canon || m.name.toLowerCase() === lower);
+    const named = (m) => [m.name, ...(m.was || [])].some(n => String(n).toLowerCase() === lower);
+    const hit = _catalog().find(m => m.id === canon || named(m));
     if (hit) return hit.id;
     if (typeof LLM_MODELS !== 'undefined') {
       const e = LLM_MODELS.find(m => String(m.label || '').toLowerCase() === lower);

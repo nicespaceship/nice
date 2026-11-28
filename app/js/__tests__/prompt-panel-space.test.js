@@ -104,7 +104,7 @@ describe('Sending to the selected cards', () => {
     expect(calls.map(c => c.model)).toEqual(['gemini-2-5-flash']);
     const msgs = PromptPanel.messages();
     expect(msgs[0]).toMatchObject({ role: 'user', text: 'Name my bakery', to: ['gemini-2-5-flash'] });
-    expect(msgs[1]).toMatchObject({ role: 'assistant', text: 'Answer from gemini-2-5-flash', modelId: 'gemini-2-5-flash', model: 'Gemini 2.5 Flash' });
+    expect(msgs[1]).toMatchObject({ role: 'assistant', text: 'Answer from gemini-2-5-flash', modelId: 'gemini-2-5-flash', model: 'Gemini 3.5 Flash-Lite' });
   });
 
   it('sends only to the selected models, in parallel, and tags each reply', async () => {
@@ -903,12 +903,12 @@ describe('The "To …" label', () => {
     PromptPanel._renderTargets();
     const label = document.getElementById('nice-ai-targets');
     expect(label.hidden).toBe(false);
-    expect(label.textContent).toBe('To Gemini 2.5 Flash');
+    expect(label.textContent).toBe('To Gemini 3.5 Flash-Lite');
     expect(document.getElementById('nice-ai-model').hidden).toBe(true);
     SpaceCards.toggle('grok-4-3');
     PromptPanel._renderTargets();
     expect(label.textContent).toBe('To 2 models');
-    expect(label.title).toBe('Gemini 2.5 Flash, Grok 4.3');
+    expect(label.title).toBe('Gemini 3.5 Flash-Lite, Grok 4.7');
   });
 
   it('says "To the team" on a project team page, where the model menu picks nothing', () => {

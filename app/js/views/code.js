@@ -354,7 +354,7 @@ const CodeView = (() => {
     const enabled = (typeof State !== 'undefined' && State.get('enabled_models')) || {};
     const all = (typeof LLM_MODELS !== 'undefined' && Array.isArray(LLM_MODELS)) ? LLM_MODELS : [];
     const list = all.filter(m => enabled[m.id]);
-    return list.length ? list : [{ id: 'gemini-2-5-flash', label: 'Gemini 2.5 Flash' }];
+    return list.length ? list : [{ id: 'gemini-2-5-flash', label: 'Gemini 3.5 Flash-Lite' }];
   }
 
   // NICE's models first, then one group per provider the user has a key for

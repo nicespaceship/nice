@@ -521,7 +521,7 @@ test.describe('Dashboard', () => {
     // A signed-out send asks for a sign-in and keeps the text.
     await page.locator('#nc-input').fill('Plan the launch');
     await page.keyboard.press('Enter');
-    await expect(page.locator('.auth-modal-overlay.open .auth-sub')).toHaveText('Sign in to chat with Gemini 2.5 Flash');
+    await expect(page.locator('.auth-modal-overlay.open .auth-sub')).toHaveText('Sign in to chat with Gemini 3.5 Flash-Lite');
     await page.locator('.auth-modal-overlay.open .auth-modal-close').click();
     await expect(page.locator('#nc-input')).toHaveValue('Plan the launch');
     // A chat in the project shows under it, and opens with its messages.
@@ -538,7 +538,7 @@ test.describe('Dashboard', () => {
     await page.waitForFunction((id) => location.hash === '#/chat/' + id, chatId);
     await expect(chatRow).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('.nc-bubble')).toHaveText('Hello <i>there</i>');
-    await expect(page.locator('.nc-msg-assistant .nc-who')).toHaveText('Gemini 2.5 Flash');
+    await expect(page.locator('.nc-msg-assistant .nc-who')).toHaveText('Gemini 3.5 Flash-Lite');
     await expect(page.locator('.nc-msg-assistant strong')).toHaveText('back');
     // Its menu deletes it, and the chat page goes back to NICE.
     await page.evaluate(() => { window.confirm = () => true; });
@@ -623,7 +623,7 @@ test.describe('Dashboard', () => {
     await expect(page.locator('a.space-link[href="#/security?tab=models"]')).toBeVisible();
     // The cards replace Compare and the model dropdown on Space.
     await expect(page.locator('#nice-ai-compare')).toHaveCount(0);
-    await expect(page.locator('#nice-ai-targets')).toHaveText('To Gemini 2.5 Flash');
+    await expect(page.locator('#nice-ai-targets')).toHaveText('To Gemini 3.5 Flash-Lite');
     await expect(page.locator('#nice-ai-model')).toBeHidden();
     await navigateTo(page, '#/crew', 'Team');
     await expect(page.locator('#nice-ai-targets')).toBeHidden();

@@ -127,7 +127,7 @@
 
       <h2>Quick Start</h2>
       <ol>
-        <li><strong>Sign in</strong>: create an account or sign in with Google. Gemini 2.5 Flash is unlimited and always free, with no API keys and no token meter.</li>
+        <li><strong>Sign in</strong>: create an account or sign in with Google. Gemini 3.5 Flash-Lite is unlimited and always free, with no API keys and no token meter.</li>
         <li><strong>${_say('Browse Blueprints', 'Browse the Bridge')}</strong>: explore hundreds of pre-built blueprints in the catalog. Filter by category, rarity, or search by name.</li>
         <li><strong>Activate your first agent</strong>: click any agent card and hit <kbd>Activate</kbd>. ${_say('The agent joins your agents list.', 'The agent appears in your fleet.')}</li>
         <li><strong>Run a mission</strong>: type into the prompt panel ("Ask NICE…") at the bottom of the screen, or open an agent's detail page for a dedicated chat. Responses stream in real-time.</li>
@@ -354,31 +354,31 @@
       <table data-models-table>
         <thead><tr><th>Model</th><th>Provider</th><th>Tier</th><th>Notes</th></tr></thead>
         <tbody>
-          <tr><td>Gemini 2.5 Flash</td><td>Google</td><td><span class="docs-badge docs-badge-free">Free</span></td><td>Unlimited default model for all users</td></tr>
-          <tr><td>GPT-5 mini</td><td>OpenAI</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Low-cost reliable workhorse</td></tr>
+          <tr><td>Gemini 3.5 Flash-Lite</td><td>Google</td><td><span class="docs-badge docs-badge-free">Free</span></td><td>Unlimited default model for all users</td></tr>
+          <tr><td>GPT-6 Luna</td><td>OpenAI</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Low-cost reliable workhorse</td></tr>
           <tr><td>GPT-OSS 120B</td><td>OpenAI</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Open-weights frontier reasoning on Groq silicon</td></tr>
-          <tr><td>Grok 4.3</td><td>xAI</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>1M context, always-on reasoning, real-time research</td></tr>
+          <tr><td>Grok 4.7</td><td>xAI</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>1M context, always-on reasoning, real-time research</td></tr>
           <tr><td>DeepSeek V4 Flash</td><td>DeepSeek</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Frontier open-source intelligence, 1M context</td></tr>
-          <tr><td>Kimi K2.6</td><td>Moonshot AI</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Agentic open-source model for long-horizon work</td></tr>
+          <tr><td>Kimi K3.1 Pro</td><td>Moonshot AI</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Agentic open-source model for long-horizon work</td></tr>
           <tr><td>Nemotron 3.5 Super</td><td>NVIDIA</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Efficient open reasoning, 12B active parameters</td></tr>
-          <tr><td>Claude 4.6 Sonnet</td><td>Anthropic</td><td><span class="docs-badge docs-badge-pro">Claude</span></td><td>Best balance of speed, cost, and reasoning</td></tr>
-          <tr><td>Claude 4.7 Opus</td><td>Anthropic</td><td><span class="docs-badge docs-badge-pro">Claude</span></td><td>Expert writing and nuanced synthesis</td></tr>
-          <tr><td>GPT-5.4 Pro</td><td>OpenAI</td><td><span class="docs-badge docs-badge-pro">Premium</span></td><td>1M context multimodal flagship</td></tr>
-          <tr><td>OpenAI o3</td><td>OpenAI</td><td><span class="docs-badge docs-badge-pro">Premium</span></td><td>Frontier reasoning and STEM</td></tr>
-          <tr><td>Gemini 2.5 Pro</td><td>Google</td><td><span class="docs-badge docs-badge-pro">Premium</span></td><td>Native multimodal, 1M+ context</td></tr>
+          <tr><td>Claude Sonnet 5.5</td><td>Anthropic</td><td><span class="docs-badge docs-badge-pro">Claude</span></td><td>Best balance of speed, cost, and reasoning</td></tr>
+          <tr><td>Claude Opus 5.5</td><td>Anthropic</td><td><span class="docs-badge docs-badge-pro">Claude</span></td><td>Expert writing and nuanced synthesis</td></tr>
+          <tr><td>GPT-6.2 Astra</td><td>OpenAI</td><td><span class="docs-badge docs-badge-pro">Premium</span></td><td>1M context multimodal flagship</td></tr>
+          <tr><td>GPT-6.2 Sol</td><td>OpenAI</td><td><span class="docs-badge docs-badge-pro">Premium</span></td><td>Frontier reasoning and STEM</td></tr>
+          <tr><td>Gemini 4 Carbon</td><td>Google</td><td><span class="docs-badge docs-badge-pro">Premium</span></td><td>Native multimodal, 1M+ context</td></tr>
         </tbody>
       </table>
 
       <h2>How Model Selection Works</h2>
       <ul>
-        <li><strong>Default:</strong> Gemini 2.5 Flash (free for everyone)</li>
+        <li><strong>Default:</strong> Gemini 3.5 Flash-Lite (free for everyone)</li>
         <li><strong>Per-agent:</strong> Set a preferred model in the Agent Builder</li>
         <li><strong>NICE Auto:</strong> Routes each chat message to the best enabled model. Your active stack's routing wins when you run one; otherwise code goes to a coding model, long documents to a long-context model, and casual chat stays on free Gemini Flash</li>
         <li><strong>Model Intel:</strong> Over time, NICE learns which models perform best for each agent and optimizes automatically</li>
       </ul>
 
       <h2>Paid Models</h2>
-      <p>Paid models spend tokens from the pool in their Tier column: Standard (with Pro), Claude, or Premium. The free model (Gemini 2.5 Flash) is unlimited. See your balance under <strong>Usage</strong> in the account menu.</p>
+      <p>Paid models spend tokens from the pool in their Tier column: Standard (with Pro), Claude, or Premium. The free model (Gemini 3.5 Flash-Lite) is unlimited. See your balance under <strong>Usage</strong> in the account menu.</p>
     `; },
 
     get 'tokens'() { return `
@@ -386,14 +386,14 @@
       <p class="docs-lead">Tokens pay for AI model usage.</p>
 
       <h2>Subscriptions</h2>
-      <p>Gemini 2.5 Flash is free for everyone, always. Paid plans unlock larger model pools and more active projects.</p>
+      <p>Gemini 3.5 Flash-Lite is free for everyone, always. Paid plans unlock larger model pools and more active projects.</p>
       <table>
         <thead><tr><th>Plan</th><th>Price</th><th>What you get</th></tr></thead>
         <tbody>
-          <tr><td>Free</td><td>$0</td><td>One active project, Gemini 2.5 Flash unlimited</td></tr>
-          <tr><td>Pro</td><td>$9.99/mo</td><td>Run as many projects as you need, 1,000 Standard tokens/month covering GPT-5 mini, GPT-OSS 120B, Grok, DeepSeek, Kimi, and Nemotron</td></tr>
-          <tr><td>Pro + Claude</td><td>+$9.99/mo</td><td>Claude 4.6 Sonnet &amp; 4.7 Opus, 500 Claude tokens/month</td></tr>
-          <tr><td>Pro + Premium</td><td>+$9.99/mo</td><td>GPT-5.4 Pro, OpenAI o3, Gemini 2.5 Pro, 500 Premium tokens/month</td></tr>
+          <tr><td>Free</td><td>$0</td><td>One active project, Gemini 3.5 Flash-Lite unlimited</td></tr>
+          <tr><td>Pro</td><td>$9.99/mo</td><td>Run as many projects as you need, 1,000 Standard tokens/month covering GPT-6 Luna, GPT-OSS 120B, Grok, DeepSeek, Kimi, and Nemotron</td></tr>
+          <tr><td>Pro + Claude</td><td>+$9.99/mo</td><td>Claude Sonnet 5.5 &amp; Opus 5.5, 500 Claude tokens/month</td></tr>
+          <tr><td>Pro + Premium</td><td>+$9.99/mo</td><td>GPT-6.2 Astra, GPT-6.2 Sol, Gemini 4 Carbon, 500 Premium tokens/month</td></tr>
         </tbody>
       </table>
 

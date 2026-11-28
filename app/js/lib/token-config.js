@@ -12,13 +12,13 @@
    maps cleanly to mission count. See fuelToMessages() below.
 
    POOLS:
-     standard  — included in Pro. Covers GPT-5 mini, GPT-OSS 120B,
-                 Grok 4.3, DeepSeek, Kimi, and Nemotron.
-     claude    — Claude add-on. Covers Claude 4.6 Sonnet and 4.7 Opus.
+     standard  — included in Pro. Covers GPT-6 Luna, GPT-OSS 120B,
+                 Grok 4.7, DeepSeek, Kimi, and Nemotron.
+     claude    — Claude add-on. Covers Claude Sonnet 5.5 and Opus 5.5.
                  Expensive models have higher weights so Opus can't
                  drain a month's allowance in a dozen messages.
-     premium   — Premium add-on. Covers GPT-5.4 Pro, OpenAI o3,
-                 and Gemini 2.5 Pro.
+     premium   — Premium add-on. Covers GPT-6.2 Astra, GPT-6.2 Sol,
+                 and Gemini 4 Carbon.
 
    Adding a new flagship family later is a config change: add a pool,
    add the models with weights, and ship an add-on in subscription.js.
@@ -33,7 +33,7 @@ const TokenConfig = (() => {
     standard: {
       id: 'standard',
       label: 'Standard',
-      description: 'Pro plan models: GPT-5 mini, GPT-OSS, Grok, DeepSeek, Kimi, and Nemotron.',
+      description: 'Pro plan models: GPT-6 Luna, GPT-OSS, Grok, DeepSeek, Kimi, and Nemotron.',
       monthlyAllowance: 1000,       // Pro plan grants this every billing cycle
       requiresAddon: null,          // no add-on needed; included in Pro
     },
@@ -47,7 +47,7 @@ const TokenConfig = (() => {
     premium: {
       id: 'premium',
       label: 'Premium',
-      description: 'Premium add-on — GPT-5.4 Pro, OpenAI o3, Gemini 2.5 Pro.',
+      description: 'Premium add-on — GPT-6.2 Astra, GPT-6.2 Sol, Gemini 4 Carbon.',
       monthlyAllowance: 500,        // Premium add-on grants this every billing cycle
       requiresAddon: 'premium',
     },
@@ -74,29 +74,31 @@ const TokenConfig = (() => {
     'gemini-2-5-flash':   { pool: null,       weight: 0,  tier: 'free',     pricing: { input: 0.30,  output: 2.50   } },
 
     // ── Standard pool (Pro plan, no add-on)
-    'gpt-5-mini':         { pool: 'standard', weight: 1,  tier: 'standard', pricing: { input: 0.25,  output: 2.00   } },
+    'gpt-5-mini':         { pool: 'standard', weight: 1,  tier: 'standard', pricing: { input: 0.10,  output: 0.50   } },
     // gpt-oss-120b and grok-4-3 replaced llama-4-scout and grok-4-1-fast
     // 2026-07-26 (Groq deprecated Scout 2026-06-17; xAI retires 4.1 Fast
     // 2026-08-15). Rates from Groq and xAI pricing pages 2026-07-26; Grok
     // 4.3 costs 6x the old Grok input rate, hence weight 3.
     'gpt-oss-120b':       { pool: 'standard', weight: 1,  tier: 'standard', pricing: { input: 0.15,  output: 0.60   } },
-    'grok-4-3':           { pool: 'standard', weight: 3,  tier: 'standard', pricing: { input: 1.25,  output: 2.50   } },
+    'grok-4-3':           { pool: 'standard', weight: 3,  tier: 'standard', pricing: { input: 2.00,  output: 6.00   } },
     // Rates below fetched from provider pricing pages 2026-07-25 (DeepSeek +
     // Moonshot first-party APIs, Nemotron via NVIDIA's hosted NIM endpoint).
-    'deepseek-v4-flash':  { pool: 'standard', weight: 1,  tier: 'standard', pricing: { input: 0.14,  output: 0.28   } },
-    'kimi-k2-6':          { pool: 'standard', weight: 3,  tier: 'standard', pricing: { input: 0.95,  output: 4.00   } },
+    'deepseek-v4-flash':  { pool: 'standard', weight: 1,  tier: 'standard', pricing: { input: 0.15,  output: 0.60   } },
+    'kimi-k2-6':          { pool: 'standard', weight: 3,  tier: 'standard', pricing: { input: 0.24,  output: 8.40   } },
     'nemotron-3-super':   { pool: 'standard', weight: 1,  tier: 'standard', pricing: { input: 0.09,  output: 0.45   } },
 
     // ── Claude pool (Claude add-on)
-    'claude-4-6-sonnet':  { pool: 'claude',   weight: 3,  tier: 'claude',   pricing: { input: 3.00,  output: 15.00  } },
-    'claude-4-7-opus':    { pool: 'claude',   weight: 10, tier: 'claude',   pricing: { input: 5.00,  output: 25.00  } },
+    'claude-4-6-sonnet':  { pool: 'claude',   weight: 2,  tier: 'claude',   pricing: { input: 2.00,  output: 10.00  } },
+    'claude-4-7-opus':    { pool: 'claude',   weight: 8,  tier: 'claude',   pricing: { input: 4.00,  output: 20.00  } },
 
     // ── Premium pool (Premium add-on)
-    // Priciest model in the catalog (~$142/MTok blended) — weight reflects that
-    // so the 500 premium allowance can't be drained at a loss. Must stay >= o3.
-    'gpt-5-4-pro':        { pool: 'premium',  weight: 20, tier: 'premium',  pricing: { input: 30.00, output: 180.00 } },
-    'openai-o3':          { pool: 'premium',  weight: 15, tier: 'premium',  pricing: { input: 2.00,  output: 8.00   } },
-    'gemini-2-5-pro':     { pool: 'premium',  weight: 3,  tier: 'premium',  pricing: { input: 1.25,  output: 10.00  } },
+    // 2026-11-28: the ids now run GPT-6.2 Astra, GPT-6.2 Sol and Gemini 4
+    // Carbon (nice-ai's model maps). Astra is the priciest model in the
+    // catalog, so its weight keeps the 500 premium allowance from draining
+    // at a loss; it must stay the highest premium weight.
+    'gpt-5-4-pro':        { pool: 'premium',  weight: 12, tier: 'premium',  pricing: { input: 8.00,  output: 40.00  } },
+    'openai-o3':          { pool: 'premium',  weight: 3,  tier: 'premium',  pricing: { input: 2.00,  output: 10.00  } },
+    'gemini-2-5-pro':     { pool: 'premium',  weight: 3,  tier: 'premium',  pricing: { input: 2.00,  output: 10.00  } },
   };
 
   /* Retired ids that still appear in usage history (fuel_usage rows,

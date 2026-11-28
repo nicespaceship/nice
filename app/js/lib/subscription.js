@@ -3,9 +3,9 @@
    Two-plan model: Free → Pro ($9.99/mo) with optional add-ons.
      - Pro = run a fleet (Free is one active spaceship), 1,000 standard
        tokens/month
-     - Claude add-on = +500 claude tokens/mo, unlocks Sonnet 4.6 / Opus 4.7
-     - Premium add-on = +500 premium tokens/mo, unlocks GPT-5.4 Pro,
-       OpenAI o3, Gemini 2.5 Pro
+     - Claude add-on = +500 claude tokens/mo, unlocks Sonnet 5.5 / Opus 5.5
+     - Premium add-on = +500 premium tokens/mo, unlocks GPT-6.2 Astra,
+       GPT-6.2 Sol, Gemini 4 Carbon
    Self-hosters can disable the paywall entirely by setting
      window.NICE_CONFIG = { paywallEnabled: false }
    in their HTML — every user is then treated as a full Pro subscriber
@@ -26,7 +26,7 @@ const Subscription = (() => {
       label: 'Free',
       icon: '',
       color: '#94a3b8',
-      get desc() { return `Gemini 2.5 Flash. One active ${_shipWord()} with every ${Terminology.label('crew', { lowercase: true })} slot.`; },
+      get desc() { return `Gemini 3.5 Flash-Lite. One active ${_shipWord()} with every ${Terminology.label('crew', { lowercase: true })} slot.`; },
     },
     pro: {
       id: 'pro',
@@ -47,7 +47,7 @@ const Subscription = (() => {
       label: 'Claude',
       icon: '',
       color: '#cd7f32',
-      desc: '500 Claude tokens/month. Unlocks Claude 4.6 Sonnet and 4.7 Opus.',
+      desc: '500 Claude tokens/month. Unlocks Claude Sonnet 5.5 and Opus 5.5.',
     },
     premium: {
       id: 'premium',
@@ -55,7 +55,7 @@ const Subscription = (() => {
       label: 'Premium',
       icon: '',
       color: '#10b981',
-      desc: '500 Premium tokens/month. Unlocks GPT-5.4 Pro, OpenAI o3, Gemini 2.5 Pro.',
+      desc: '500 Premium tokens/month. Unlocks GPT-6.2 Astra, GPT-6.2 Sol, Gemini 4 Carbon.',
     },
   };
 

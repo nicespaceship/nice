@@ -103,7 +103,7 @@ describe('CrewView', () => {
     expect(cards).toHaveLength(2);
     expect(cards[0].querySelector('h3').textContent).toBe('Head Baker');
     expect(cards[0].querySelector('.crew-card-names span').textContent).toBe('Lead');
-    expect(cards[0].querySelector('.crew-model').textContent).toContain('Claude 4.6 Sonnet');
+    expect(cards[0].querySelector('.crew-model').textContent).toContain('Claude Sonnet 5.5');
     expect(cards[0].style.getPropertyValue('--crew-c')).toBe(ModelCatalog.providerColor('claude-4-6-sonnet'));
     expect(cards[1].style.getPropertyValue('--crew-c')).toBe(ModelCatalog.providerColor('gemini-2-5-flash'));
     expect(el.querySelector('.crew-card-open').textContent).toContain('Open role');
@@ -241,7 +241,7 @@ describe('CrewView', () => {
       expect(el.querySelector('#crew-model-1 .bp-cselect-label').textContent).toBe('Gemini 2.5 Flash');
       expect(el.querySelector('#crew-model-1 .bp-cselect-trigger').getAttribute('aria-label')).toBe('Model for Orders & Payments');
       expect(el.querySelector('#crew-model-0')).toBeNull();
-      expect(el.querySelector('.crew-card[data-slot="0"] .crew-model').textContent).toContain('Claude 4.6 Sonnet');
+      expect(el.querySelector('.crew-card[data-slot="0"] .crew-model').textContent).toContain('Claude Sonnet 5.5');
     });
 
     it('keeps the agent\'s current model in the list when the plan does not offer it', () => {
