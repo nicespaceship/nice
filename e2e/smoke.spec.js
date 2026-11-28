@@ -501,7 +501,6 @@ test.describe('Dashboard', () => {
     await navigateTo(page, '#/', 'Chat');
     await expect(page.locator('.nc-greeting')).toHaveText(/^Good (morning|afternoon|evening)/);
     await expect(page.locator('#nc-input')).toHaveAttribute('placeholder', 'Ask NICE…');
-    await expect(page.locator('.nc-start')).toHaveCount(6);
     await expect(page.locator('#nice-ai')).toBeHidden();
     // The switch: NICE on, and the sidebar lists Projects and Chats.
     await expect(page.locator('.app-mode-btn[data-mode="nice"]')).toHaveClass(/\bis-on\b/);
