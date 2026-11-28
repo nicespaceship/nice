@@ -6,6 +6,9 @@
  *   - the model gets the finished turns as history and the prompt on its own,
  *   - a failed reply says why and offers Retry; Stop drops the reply,
  *   - the model picked is the chat's and the next chat's,
+ *   - files added with + go with the prompt (only their names are saved), a
+ *     model that can't read them says so first,
+ *   - holding the mic speaks into the box,
  *   - everything user-written is escaped.
  */
 
@@ -17,6 +20,8 @@ if (!window.matchMedia) window.matchMedia = () => ({ matches: false, addEventLis
 if (!globalThis.CSS) globalThis.CSS = {};
 if (!CSS.escape) CSS.escape = (s) => String(s).replace(/["\\]/g, '\\$&');
 loadModule('lib/cselect.js');
+loadModule('lib/attachment-utils.js');
+loadModule('lib/model-catalog.js');
 loadModule('lib/chat-store.js');
 loadModule('views/nice-chat.js');
 
@@ -34,8 +39,8 @@ let release = null; // set to hold the next reply until called
 
 globalThis.AgentExecutor = {
   converse: (blueprint, opts) => ({
-    send: async (prompt) => {
-      calls.push({ blueprint, opts, prompt });
+    send: async (prompt, attachments) => {
+      calls.push({ blueprint, opts, prompt, attachments });
       if (release === 'hold') await new Promise(r => { release = r; });
       const next = replies.shift();
       if (next instanceof Error) throw next;
@@ -45,6 +50,14 @@ globalThis.AgentExecutor = {
 };
 
 const flush = () => new Promise(r => setTimeout(r, 0));
+const settle = () => new Promise(r => setTimeout(r, 20));
+
+async function addFile(file) {
+  const picker = el.querySelector('#nc-file');
+  Object.defineProperty(picker, 'files', { configurable: true, value: [file] });
+  picker.dispatchEvent(new Event('change'));
+  await settle();
+}
 
 let el;
 function mount(p, params) {
@@ -279,5 +292,115 @@ describe('NiceChatView', () => {
   it('says so when the chat is gone', () => {
     mount('/chat/nope', { id: 'nope' });
     expect(el.querySelector('.app-empty h2').textContent).toBe('This chat is gone');
+  });
+
+  it('sends files added with + and saves only their names', async () => {
+    mount('/');
+    await addFile(new File(['x'], 'shot.png', { type: 'image/png' }));
+    await addFile(new File(['a,b'], 'data.csv', { type: 'text/csv' }));
+    expect([...el.querySelectorAll('#nc-files .nc-file-name')].map(n => n.textContent)).toEqual(['shot.png', 'data.csv']);
+    el.querySelector('.nc-file-x[aria-label="Remove data.csv"]').click();
+    expect(el.querySelectorAll('#nc-files .nc-file')).toHaveLength(1);
+    send();
+    await flush();
+    const [chat] = ChatStore.chats();
+    expect(chat.title).toBe('shot.png');
+    const [asked] = ChatStore.messages(chat.id);
+    expect(asked.files).toEqual([{ name: 'shot.png', kind: 'image' }]);
+    expect(JSON.stringify(ChatStore.messages(chat.id))).not.toContain('data:');
+    expect(calls[0].attachments).toHaveLength(1);
+    expect(calls[0].attachments[0].dataUrl).toMatch(/^data:image\/png/);
+    expect(calls[0].prompt).toBe('(Attached: shot.png)');
+    expect(el.querySelector('.nc-msg-user .nc-file-name').textContent).toBe('shot.png');
+    expect(el.querySelector('.nc-msg-user .nc-bubble')).toBeNull();
+    // The next turn names the earlier file but doesn't send it again.
+    type('And now?');
+    send();
+    await flush();
+    expect(calls[1].opts.history[0]).toEqual({ role: 'user', content: '(Attached earlier, not sent again: shot.png)' });
+    expect(calls[1].attachments).toBeUndefined();
+  });
+
+  it('turns away a file it can’t take', async () => {
+    mount('/');
+    await addFile(new File(['x'], 'tool.exe', { type: 'application/x-msdownload' }));
+    expect(el.querySelectorAll('#nc-files .nc-file')).toHaveLength(0);
+    expect(mocks.Notify.send).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Can't add tool.exe" }));
+  });
+
+  it('says a model can’t read a file before sending, and keeps it', async () => {
+    const c = ChatStore.createChat({ model: 'grok-4-3' });
+    mount('/chat/' + c.id, { id: c.id });
+    await addFile(new File(['x'], 'shot.png', { type: 'image/png' }));
+    type('What is this?');
+    send();
+    await flush();
+    expect(calls).toEqual([]);
+    expect(mocks.Notify.send).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Grok 4.3 can't read images" }));
+    expect(el.querySelector('#nc-input').value).toBe('What is this?');
+    expect(el.querySelectorAll('#nc-files .nc-file')).toHaveLength(1);
+  });
+
+  it('speaks into the box while the mic is held', () => {
+    expect((mount('/'), el.querySelector('#nc-mic'))).toBeNull();
+    NiceChatView.destroy();
+    el.remove();
+    const made = [];
+    window.webkitSpeechRecognition = class {
+      constructor() { made.push(this); this.started = false; }
+      start() { this.started = true; }
+      stop() { this.started = false; this.onend && this.onend(); }
+      abort() { this.stop(); }
+    };
+    try {
+      mount('/');
+      const input = type('Hello');
+      const mic = el.querySelector('#nc-mic');
+      mic.dispatchEvent(new MouseEvent('pointerdown', { button: 0, bubbles: true }));
+      expect(made[0].started).toBe(true);
+      expect(mic.classList.contains('is-rec')).toBe(true);
+      made[0].onresult({ results: [[{ transcript: 'there' }], [{ transcript: ' friend' }]] });
+      expect(input.value).toBe('Hello there friend');
+      mic.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+      expect(made[0].started).toBe(false);
+      expect(mic.classList.contains('is-rec')).toBe(false);
+      expect(calls).toEqual([]);
+    } finally {
+      delete window.webkitSpeechRecognition;
+    }
+  });
+
+  it('keeps the count across quick adds and waits for files still being read', async () => {
+    mount('/');
+    const picker = el.querySelector('#nc-file');
+    const drop = (names) => {
+      Object.defineProperty(picker, 'files', { configurable: true, value: names.map(n => new File(['x'], n, { type: 'image/png' })) });
+      picker.dispatchEvent(new Event('change'));
+    };
+    drop(['a.png', 'b.png', 'c.png']);
+    drop(['d.png', 'e.png']);
+    expect(el.querySelectorAll('#nc-files .nc-file')).toHaveLength(4);
+    expect(mocks.Notify.send).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Up to 4 files a message' }));
+    // Still reading: a send waits, and a file removed now stays removed.
+    send();
+    expect(calls).toEqual([]);
+    expect(mocks.Notify.send).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Still reading files' }));
+    el.querySelector('.nc-file-x[aria-label="Remove b.png"]').click();
+    await settle();
+    expect([...el.querySelectorAll('#nc-files .nc-file-name')].map(n => n.textContent)).toEqual(['a.png', 'c.png', 'd.png']);
+    send();
+    await flush();
+    expect(calls[0].attachments.map(a => a.name)).toEqual(['a.png', 'c.png', 'd.png']);
+  });
+
+  it('won\u2019t retry a turn whose files went with a closed page', async () => {
+    const c = ChatStore.createChat();
+    ChatStore.addMessage(c.id, { role: 'user', text: 'What is this?', files: [{ name: 'shot.png', kind: 'image' }] });
+    const r = ChatStore.addMessage(c.id, { role: 'assistant', text: 'boom', status: 'error' });
+    mount('/chat/' + c.id, { id: c.id });
+    el.querySelector(`[data-act="retry"][data-id="${r.id}"]`).click();
+    await flush();
+    expect(calls).toEqual([]);
+    expect(mocks.Notify.send).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'The files are no longer here' }));
   });
 });

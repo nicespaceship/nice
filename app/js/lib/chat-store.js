@@ -166,9 +166,13 @@ const ChatStore = (() => {
       model: msg.model || null,
       created_at: _now(),
       ...(msg.status ? { status: msg.status } : {}),
+      // Files go by name only: their contents stay with the send.
+      ...(Array.isArray(msg.files) && msg.files.length
+        ? { files: msg.files.map(f => ({ name: _clean(f && f.name, NAME_MAX * 2) || 'File', kind: (f && f.kind) || null })) }
+        : {}),
     };
     (data.messages[chatId] = data.messages[chatId] || []).push(m);
-    if (m.role === 'user' && !c.title) c.title = _clean(m.text, TITLE_MAX);
+    if (m.role === 'user' && !c.title) c.title = _clean(m.text || (m.files && m.files[0].name), TITLE_MAX);
     c.updated_at = m.created_at;
     _write(data, { type: 'message', chatId, id: m.id });
     return m;
