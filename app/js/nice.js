@@ -1682,7 +1682,7 @@ const NICE = (() => {
       btn.addEventListener('click', toggleHUD);
       // The sidebar collapses by many paths (overlay, outside-click, nav,
       // swipe). When it does, reset the panel so it doesn't reopen
-      // pre-expanded and shove the mode tabs down on the next open.
+      // pre-expanded and squeeze the project list on the next open.
       if (sidebarEl) {
         new MutationObserver(() => {
           if (!sidebarEl.classList.contains('open') && panel.classList.contains('open')) setHUD(false);
