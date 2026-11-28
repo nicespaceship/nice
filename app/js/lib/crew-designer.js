@@ -46,13 +46,12 @@ const CrewDesigner = (() => {
   const FLOW_ICONS = { sequential: '→', parallel: '⇉', router: '⤳', hierarchical: '⬡' };
 
   const MODELS = [
-    { id: 'gemini-2.5-flash',          label: 'Gemini Flash',     tier: 'free' },
-    { id: 'gemini-2.0-flash-lite',     label: 'Gemini Lite',      tier: 'free' },
-    { id: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5', tier: 'premium' },
-    { id: 'claude-sonnet-4-6',         label: 'Claude Sonnet 4.6', tier: 'premium' },
-    { id: 'claude-opus-4-6',           label: 'Claude Opus 4.7',  tier: 'premium' },
-    { id: 'gpt-5.2',                   label: 'GPT-5.2',          tier: 'premium' },
-    { id: 'gemini-2.5-pro',            label: 'Gemini Pro',       tier: 'premium' },
+    { id: 'gemini-2.5-flash',  label: 'Gemini Flash-Lite', tier: 'free' },
+    { id: 'gpt-5-mini',        label: 'GPT-6 Luna',        tier: 'standard' },
+    { id: 'claude-4-6-sonnet', label: 'Claude Sonnet 5.5', tier: 'claude' },
+    { id: 'claude-4-7-opus',   label: 'Claude Opus 5.5',   tier: 'claude' },
+    { id: 'gpt-5-4-pro',       label: 'GPT-6.2 Astra',     tier: 'premium' },
+    { id: 'gemini-2-5-pro',    label: 'Gemini 4 Carbon',   tier: 'premium' },
   ];
 
   /* ══════════════════════════════════════════════════════════════ */
@@ -257,7 +256,7 @@ Return ONLY valid JSON (no markdown, no explanation) in this exact format:
 Rules:
 - 2-6 agents based on complexity
 - flow_pattern: "sequential" when tasks chain A→B→C; "parallel" when independent; "router" when one triages to specialists; "hierarchical" when captain delegates
-- Default model: "gemini-2.5-flash" (free). Use "claude-sonnet-4-6" only for complex reasoning roles
+- Default model: "gemini-2.5-flash" (free). Use "claude-4-6-sonnet" only for complex reasoning roles
 - Tools from: web-search, code-gen, summarize, gmail, google-drive, google-calendar, calculator, data-transform
 - integrations_needed: only external services agents need (gmail, google-drive, google-calendar)
 - Creative, role-specific agent names
@@ -270,8 +269,10 @@ Rules:
         // "return JSON" instruction and answer conversationally ("Okay, let's
         // design..."), which fails the parse and drops to the canned fallback.
         messages: [{ role: 'user', content: `Design an AI crew (2-6 agents) for this goal:\n${prompt}\n\nOutput ONLY the JSON object, starting with { and ending with }. No prose, no markdown.` }],
-        systemPrompt,
-        config: { model: 'claude-haiku-4-5-20251001', max_tokens: 2048, temperature: 0.5 },
+        system: systemPrompt,
+        model: 'gemini-2-5-flash',
+        max_tokens: 2048,
+        temperature: 0.5,
       },
     });
 
