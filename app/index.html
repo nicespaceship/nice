@@ -246,7 +246,7 @@
 <aside class="app-sidebar" id="app-sidebar" role="navigation" aria-label="Main navigation">
   <!-- Sidebar header: the open / close toggle on the left, the NICE / Code /
        Blueprints switch on the right. Collapsed, only the toggle shows. Themes
-       (#btn-hud, in the account menu) slides the HUD panel down under it. -->
+       (#btn-hud, in the account menu) opens the HUD panel above the footer. -->
   <div class="side-header">
     <button type="button" class="side-theme-btn" id="app-sidebar-toggle" aria-controls="app-sidebar" aria-expanded="true" aria-label="Close sidebar" title="Close sidebar">
       <svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-collapse"/></svg>
@@ -258,9 +258,14 @@
     </div>
   </div>
 
-  <!-- Theme HUD panel — in-flow inside the sidebar, directly under the
-       header. Themes in the account menu slides it down and pushes the
-       project list below it. -->
+  <!-- What the open mode lists, rendered by nice.js: NICE's projects and
+       chats, Code's recent folders, or the spaceships in Blueprints. -->
+  <div class="side-ships" id="side-ships"></div>
+
+  <div id="sidebar-favorites" class="sidebar-favorites"></div>
+  <!-- Theme HUD panel: in-flow at the foot of the sidebar, right above the
+       account button. Themes in the account menu opens it upward from
+       there and the project list above gives way. -->
   <div class="app-hud-panel" id="app-hud-panel" role="region" aria-label="Themes">
     <div class="hud-row" style="justify-content:space-between">
       <span class="dock-lbl"><span id="active-theme-name" class="dock-lbl-val" style="text-transform:uppercase"></span></span>
@@ -285,12 +290,6 @@
     </div>
   </div>
 
-
-  <!-- What the open mode lists, rendered by nice.js: NICE's projects and
-       chats, Code's recent folders, or the spaceships in Blueprints. -->
-  <div class="side-ships" id="side-ships"></div>
-
-  <div id="sidebar-favorites" class="sidebar-favorites"></div>
   <div class="side-footer">
     <div id="sidebar-presence"></div>
     <button type="button" class="side-account" id="side-more-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="side-popover">

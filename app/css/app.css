@@ -166,16 +166,13 @@ h4 { font-size: var(--text-base); font-weight: var(--fw-medium); line-height: va
 .hdr-username { font-size:var(--text-sm); font-family:var(--font-b); color:var(--nav-text-muted, var(--text-muted)); white-space:nowrap; }
 
 /* ─────────────────────────────────────────────────────────────────
-   HUD PANEL (inline sidebar, slides open pushing nav down)
+   HUD PANEL (inline sidebar, grows upward above the account button)
 ───────────────────────────────────────────────────────────────── */
-/* Desktop: panel is a body-level element but positioned over the
-   sidebar's visual slot (just below the sidebar header). Previously
-   lived inside the sidebar and flexed it open; now fixed to the same
-   viewport coordinates with a slide-in via max-height + opacity. */
-/* In-flow inside the sidebar, directly under the header. Collapsed to
-   zero height so it adds no space; Themes in the account menu slides it
-   down and pushes the project list below. Only expands while the sidebar
-   is open (the account menu only shows when open). */
+/* In-flow at the foot of the sidebar, right above the account button,
+   since Themes lives in the account menu. Collapsed to zero height so it
+   adds no space; opening it grows it upward and the project list above
+   (the one flexible row) gives way. Only expands while the sidebar is
+   open (the account menu only shows when open). */
 .app-hud-panel {
   flex-shrink:0;
   margin:0 12px;
@@ -191,7 +188,7 @@ h4 { font-size: var(--text-base); font-weight: var(--fw-medium); line-height: va
 }
 .app-sidebar.open .app-hud-panel.open {
   max-height:340px; opacity:1;
-  margin:0 12px 8px;
+  margin:8px 12px 0;
   padding:14px 12px;
   border:var(--border-width, 1px) solid var(--border);
   pointer-events:auto;
