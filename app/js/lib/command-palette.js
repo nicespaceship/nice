@@ -30,7 +30,7 @@ const CommandPalette = (() => {
       <div class="cmd-palette-box">
         <div class="cmd-palette-input-wrap">
           <svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-search"/></svg>
-          <input type="text" class="cmd-palette-input" id="cmd-input" placeholder="Search views, actions..." autocomplete="off" />
+          <input type="text" class="cmd-palette-input" id="cmd-input" placeholder="Search chats, projects and actions…" autocomplete="off" />
           <kbd class="cmd-palette-kbd">ESC</kbd>
         </div>
         <div class="cmd-palette-results" id="cmd-results"></div>
@@ -87,9 +87,13 @@ const CommandPalette = (() => {
     let items = [];
 
     _staticCommands().forEach(c => {
-      const score = _fuzzyScore(q, c.label + ' ' + c.keywords + ' ' + (c.search || ''));
+      // A command named exactly what was typed wins over any chat title.
+      const exact = q && String(c.label || '').toLowerCase() === q ? 2 : 0;
+      const score = _fuzzyScore(q, c.label + ' ' + c.keywords + ' ' + (c.search || '')) + exact;
       if (score > 0 || !q) items.push({ id: c.id, label: c.label, icon: c.icon, score, type: c.kind });
     });
+
+    _chatResults(q).forEach(r => items.push(r));
 
     // Live data search — only when there's a query
     if (q && typeof State !== 'undefined') {
@@ -123,6 +127,43 @@ const CommandPalette = (() => {
     return _results;
   }
 
+  // NICE's projects and chats (ChatStore). With no query, the most recent
+  // chats come first, as in Claude. Titles must contain the typed text (no
+  // scattered-letter matches); a title match ranks just above a command that
+  // matches as well, unless the command is named exactly that. A match only
+  // inside a chat's messages ranks below every whole-text match (scores of
+  // 10 and up) but above scattered-letter matches.
+  const RECENT = 5;
+  const BODY_SCAN = 200;
+  function _chatResults(q) {
+    if (typeof ChatStore === 'undefined') return [];
+    const out = [];
+    const projects = ChatStore.projects();
+    const nameOf = (id) => (projects.find(p => p.id === id) || {}).name || '';
+    const chats = ChatStore.chats();
+    const chatPath = (c) => '/chat/' + encodeURIComponent(c.id);
+    if (!q) {
+      return chats.slice(0, RECENT).map(c => ({
+        label: c.title || 'New chat', path: chatPath(c), icon: '#icon-message',
+        score: 2, type: 'chat', meta: nameOf(c.project_id) || 'Chat',
+      }));
+    }
+    const titleScore = (t) => String(t || '').toLowerCase().includes(q) ? _fuzzyScore(q, t) : 0;
+    projects.forEach(p => {
+      const score = titleScore(p.name);
+      if (score > 0) out.push({ label: p.name, path: '/project/' + encodeURIComponent(p.id), icon: '#icon-folder', score: score + 1, type: 'chat', meta: 'Project' });
+    });
+    chats.forEach((c, i) => {
+      const meta = nameOf(c.project_id) || 'Chat';
+      const title = titleScore(c.title);
+      if (title > 0) { out.push({ label: c.title || 'New chat', path: chatPath(c), icon: '#icon-message', score: title + 1, type: 'chat', meta }); return; }
+      if (i >= BODY_SCAN || q.length < 3) return;
+      const hit = ChatStore.messages(c.id).some(m => String(m.text || '').toLowerCase().includes(q));
+      if (hit) out.push({ label: c.title || 'New chat', path: chatPath(c), icon: '#icon-message', score: 9.5, type: 'chat', meta });
+    });
+    return out;
+  }
+
   function _fuzzyScore(query, text) {
     if (!query) return 1;
     text = text.toLowerCase();
@@ -152,7 +193,7 @@ const CommandPalette = (() => {
         hasData = true;
         sep = '<div class="cmd-result-sep">Data</div>';
       }
-      const typeLabel = r.type === 'nav' ? 'Navigate' : r.type === 'action' ? 'Action' : (r.meta || 'Data');
+      const typeLabel = _esc(r.type === 'nav' ? 'Navigate' : r.type === 'action' ? 'Action' : (r.meta || 'Data'));
       return sep + `
         <div class="cmd-result ${i === _selectedIdx ? 'selected' : ''}" data-idx="${i}">
           <svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5"><use href="${r.icon}"/></svg>
