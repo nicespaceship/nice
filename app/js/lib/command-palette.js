@@ -89,7 +89,7 @@ const CommandPalette = (() => {
     _staticCommands().forEach(c => {
       // A command named exactly what was typed wins over any chat title.
       const exact = q && String(c.label || '').toLowerCase() === q ? 2 : 0;
-      const score = _fuzzyScore(q, c.label + ' ' + c.keywords + ' ' + (c.search || '')) + (q ? exact : 0);
+      const score = _fuzzyScore(q, c.label + ' ' + c.keywords + ' ' + (c.search || '')) + exact;
       if (score > 0 || !q) items.push({ id: c.id, label: c.label, icon: c.icon, score, type: c.kind });
     });
 

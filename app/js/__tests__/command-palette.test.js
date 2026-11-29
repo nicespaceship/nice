@@ -190,6 +190,8 @@ describe('CommandPalette chat search edges', () => {
     expect(CommandPalette._search('ran').some(r => r.path === '/chat/c1')).toBe(true);
   });
   it('keeps a command named exactly what was typed above a chat that mentions it', () => {
-    expect(CommandPalette._search('settings')[0].type).not.toBe('chat');
+    const results = CommandPalette._search('settings');
+    expect(results[0].label).toBe('Settings');
+    expect(results.some(r => r.path === '/chat/c2')).toBe(true);
   });
 });
