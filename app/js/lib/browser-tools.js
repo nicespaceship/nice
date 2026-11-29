@@ -64,7 +64,7 @@ const BrowserTools = (() => {
      against the user's web search share like a chat's. Resolves to
      { query, summary, results: [{ title, url, description }] }; needs a
      sign-in. The free model first. The next ones only when a model is down
-     (no reply, so nothing counted or charged) or the user's plan can't run
+     (no reply: counted against the share, never charged) or the user's plan can't run
      it (402, charged nothing): a model that answered without searching was
      charged, and another would most likely fail the same way. */
   const SEARCH_MODELS = ['gemini-2-5-flash', 'gpt-oss-120b', 'deepseek-v4-flash'];
@@ -89,13 +89,11 @@ const BrowserTools = (() => {
         const note = body.web_search && body.web_search.note;
         if (note === 'limit') throw new Error('You\'ve reached the web search limit for now. Try again later.');
         if (note) throw new Error('Web search didn\'t work this time. Answer from what you know, and say the web was not searched.');
-        {
-          const summary = (Array.isArray(body.content) ? body.content.map(p => (p && p.text) || '').join('') : String(body.content || '')).trim();
-          const results = (Array.isArray(body.citations) ? body.citations : [])
-            .filter(c => c && /^https?:\/\//i.test(String(c.url || '')))
-            .map(c => ({ title: String(c.title || c.url), url: c.url, description: '' }));
-          return { query: q, summary, results };
-        }
+        const summary = (Array.isArray(body.content) ? body.content.map(p => (p && p.text) || '').join('') : String(body.content || '')).trim();
+        const results = (Array.isArray(body.citations) ? body.citations : [])
+          .filter(c => c && /^https?:\/\//i.test(String(c.url || '')))
+          .map(c => ({ title: String(c.title || c.url), url: c.url, description: '' }));
+        return { query: q, summary, results };
       }
       if (status === 429) throw new Error('Web search is busy right now. Try again in a moment.');
       if (status === 401) throw new Error('Sign in to search the web');
