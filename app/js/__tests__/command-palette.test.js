@@ -112,3 +112,62 @@ describe('CommandPalette Space and Ship entries', () => {
     expect(labels('shi')).toContain('Ship');
   });
 });
+
+describe('CommandPalette NICE chats and projects', () => {
+  // ChatStore is not part of the shared setup; a stand-in with the same API.
+  const data = {
+    projects: [{ id: 'p1', name: 'Launch <b>plan</b>' }],
+    chats: [
+      { id: 'c1', project_id: 'p1', title: 'Pricing ideas' },
+      { id: 'c2', project_id: null, title: 'Morning notes' },
+    ],
+    messages: { c1: [{ text: 'What should Pro cost?' }], c2: [{ text: 'Remember the quarterly budget review' }] },
+  };
+  beforeEach(() => {
+    State._reset();
+    globalThis.ChatStore = {
+      projects: () => data.projects,
+      chats: () => data.chats,
+      messages: (id) => data.messages[id] || [],
+    };
+  });
+
+  it('finds a chat by its title and opens it', () => {
+    const hit = CommandPalette._search('pricing').find(r => r.label === 'Pricing ideas');
+    expect(hit).toMatchObject({ path: '/chat/c1', type: 'chat' });
+  });
+
+  it('finds a project by its name and opens its page', () => {
+    const hit = CommandPalette._search('launch').find(r => r.path === '/project/p1');
+    expect(hit).toMatchObject({ meta: 'Project' });
+  });
+
+  it('finds a chat by words inside it, below any title match', () => {
+    const results = CommandPalette._search('budget');
+    const hit = results.find(r => r.path === '/chat/c2');
+    expect(hit).toBeDefined();
+    expect(hit.score).toBeLessThan(1);
+  });
+
+  it('lists the most recent chats first when the box is empty', () => {
+    const results = CommandPalette._search('');
+    expect(results.slice(0, 2).map(r => r.path)).toEqual(['/chat/c1', '/chat/c2']);
+  });
+
+  it('escapes a project name shown beside its chat', () => {
+    CommandPalette.init();
+    CommandPalette._search('pricing');
+    const row = [...document.querySelectorAll('.cmd-result')].find(el => el.textContent.includes('Pricing ideas'));
+    expect(row.querySelector('.cmd-result-type').innerHTML).toBe('Launch &lt;b&gt;plan&lt;/b&gt;');
+  });
+});
+
+describe('CommandPalette chat ranking', () => {
+  beforeEach(() => {
+    State._reset();
+    globalThis.ChatStore = { projects: () => [], chats: () => [{ id: 'c9', project_id: null, title: 'Agents for the shop' }], messages: () => [] };
+  });
+  it('puts a chat whose title matches above a command that matches as well', () => {
+    expect(CommandPalette._search('agents')[0].path).toBe('/chat/c9');
+  });
+});
