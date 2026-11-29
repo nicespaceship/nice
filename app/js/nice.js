@@ -859,13 +859,72 @@ const NICE = (() => {
       new MutationObserver(syncToggle).observe(sidebar, { attributes: true, attributeFilter: ['class'] });
       syncToggle();
     }
-    // Back and forward walk the app's own history, as the browser's do.
-    document.getElementById('app-nav-back')?.addEventListener('click', () => history.back());
-    document.getElementById('app-nav-forward')?.addEventListener('click', () => history.forward());
+    // Back and forward walk this page's own history. With the Navigation
+    // API they switch off where the next step would leave the app (the tab's
+    // first entry, or a page before it); without it they act like the
+    // browser's own.
+    const backBtn = document.getElementById('app-nav-back');
+    const fwdBtn = document.getElementById('app-nav-forward');
+    const nav = window.navigation;
+    const _inApp = (e) => { try { const u = new URL(e.url); return u.origin === location.origin && u.pathname === location.pathname; } catch { return false; } };
+    const _neighbour = (step) => {
+      if (!nav || !nav.entries || !nav.currentEntry) return null;
+      return nav.entries().find(e => e.index === nav.currentEntry.index + step) || null;
+    };
+    const syncHistory = () => {
+      if (!nav || !nav.entries || !nav.currentEntry) return;
+      const back = _neighbour(-1), fwd = _neighbour(1);
+      if (backBtn) backBtn.disabled = !(back && _inApp(back));
+      if (fwdBtn) fwdBtn.disabled = !(fwd && _inApp(fwd));
+    };
+    backBtn?.addEventListener('click', () => { if (!backBtn.disabled) history.back(); });
+    fwdBtn?.addEventListener('click', () => { if (!fwdBtn.disabled) history.forward(); });
+    if (nav && nav.addEventListener) nav.addEventListener('currententrychange', syncHistory);
+    window.addEventListener('hashchange', syncHistory);
+    syncHistory();
+
+    // Hover labels for the sidebar's icon buttons: one label on <body>, so
+    // nothing in the sidebar clips it. Under the button, or beside it on
+    // the collapsed rail. Mouse hover or keyboard focus only (a tap on a
+    // phone leaves no label behind).
+    const tip = document.createElement('div');
+    tip.className = 'side-tip';
+    tip.setAttribute('aria-hidden', 'true');
+    tip.hidden = true;
+    document.body.appendChild(tip);
+    const showTip = (el) => {
+      const text = el.dataset.tip;
+      if (!text) return;
+      tip.textContent = text;
+      tip.hidden = false;
+      const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      const rail = !sidebar.classList.contains('open') && !_isMobile();
+      let left, top;
+      if (rail) { left = r.right + 8; top = r.top + r.height / 2 - h / 2; }
+      else { left = r.left + r.width / 2 - w / 2; top = r.bottom + 6; }
+      left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+      tip.style.left = Math.round(left) + 'px';
+      tip.style.top = Math.round(top) + 'px';
+    };
+    const hideTip = () => { tip.hidden = true; };
+    sidebar.addEventListener('pointerover', (e) => {
+      const el = e.target.closest('[data-tip]');
+      if (el && e.pointerType === 'mouse' && sidebar.contains(el)) showTip(el);
+    });
+    sidebar.addEventListener('pointerout', (e) => {
+      const el = e.target.closest('[data-tip]');
+      if (el && !el.contains(e.relatedTarget)) hideTip();
+    });
+    sidebar.addEventListener('focusin', (e) => {
+      const el = e.target.closest('[data-tip]');
+      if (el && el.matches(':focus-visible')) showTip(el);
+    });
+    sidebar.addEventListener('focusout', hideTip);
+    sidebar.addEventListener('click', hideTip);
+    window.addEventListener('scroll', hideTip, true);
     document.getElementById('side-new-chat')?.addEventListener('click', () => {
       if (typeof NiceChatView !== 'undefined' && NiceChatView.newChat) NiceChatView.newChat(null);
       else location.hash = '#/';
-      if (_isMobile()) sidebar.classList.remove('open');
     });
     document.getElementById('side-search')?.addEventListener('click', () => {
       if (typeof CommandPalette !== 'undefined' && CommandPalette.open) CommandPalette.open();
