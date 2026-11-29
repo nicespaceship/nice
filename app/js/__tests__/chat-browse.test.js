@@ -4,7 +4,7 @@
  *   - addresses are http or https only, https assumed,
  *   - read_page reads through the server only, never the desktop app's
  *     signed-in browser, and only addresses the chat already holds,
- *   - search returns DuckDuckGo's real targets, not its redirects,
+ *   - search returns Brave's results (through the server), http(s) only,
  *   - every result tells the model the page is data,
  *   - step lines describe each call.
  */
@@ -73,23 +73,22 @@ describe('ChatBrowse.read', () => {
 });
 
 describe('ChatBrowse.search', () => {
-  it('returns the real targets of DuckDuckGo\'s result links', async () => {
-    fetchPage.mockResolvedValueOnce({
-      text: 'Result one about cats and dogs\nshort\nResult two about cats',
-      links: [
-        '//duckduckgo.com/l/?uddg=' + encodeURIComponent('https://cats.example/a') + '&rut=x',
-        'https://duckduckgo.com/settings',
-        'https://dogs.example/b',
-        'https://dogs.example/b',
-      ],
-    });
+  it('returns Brave\'s results, http(s) only, and lets the reply read them', async () => {
+    BrowserTools.search = vi.fn(async () => ({ query: 'cats', results: [
+      { title: 'Cats', url: 'https://cats.example/a', description: 'All about cats' },
+      { title: 'Bad', url: 'javascript:alert(1)', description: 'x' },
+    ] }));
     const r = await ChatBrowse.search('cats');
-    expect(fetchPage.mock.calls[0][0]).toBe('https://html.duckduckgo.com/html/?q=cats');
-    expect(r.links).toEqual(['https://cats.example/a', 'https://dogs.example/b']);
-    expect(r.results).not.toContain('short');
+    expect(BrowserTools.search).toHaveBeenCalledWith('cats');
+    expect(r.results).toEqual([{ title: 'Cats', url: 'https://cats.example/a', description: 'All about cats' }]);
     expect(r.note).toBe(ChatBrowse.NOTE);
     fetchPage.mockResolvedValueOnce({ url: 'https://cats.example/a', title: 'Cats', text: 'x' });
     await expect(ChatBrowse.read('https://cats.example/a')).resolves.toMatchObject({ title: 'Cats' });
+  });
+
+  it('passes on the server\'s reason when search fails', async () => {
+    BrowserTools.search = vi.fn(async () => { throw new Error('Web search is not set up yet.'); });
+    await expect(ChatBrowse.search('cats')).rejects.toThrow('not set up yet');
   });
 });
 
@@ -98,14 +97,6 @@ describe('ChatBrowse.describe', () => {
     expect(ChatBrowse.describe('web_search', { query: 'cats' })).toEqual({ kind: 'search', title: 'Searched the web for “cats”' });
     expect(ChatBrowse.describe('read_page', { url: 'www.example.com/a' })).toEqual({ kind: 'read', title: 'Read example.com', url: 'https://www.example.com/a' });
     expect(ChatBrowse.describe('read_page', { url: 'javascript:x' }).url).toBe('');
-  });
-});
-
-describe('ChatBrowse search when the engine blocks it', () => {
-  beforeEach(() => { ChatBrowse._reset(); });
-  it('says search is unavailable instead of passing on the human check', async () => {
-    globalThis.BrowserTools = { fetchPage: vi.fn(async () => ({ text: 'Unfortunately, bots use DuckDuckGo too. Please complete the following challenge to confirm this search was made by a human.', links: [] })) };
-    await expect(ChatBrowse.search('cats')).rejects.toThrow('Web search is unavailable right now');
   });
 });
 
@@ -124,5 +115,23 @@ describe('ChatBrowse sessions', () => {
     await expect(executes.read_page({ url: 'https://a.test/x' }, { toolContext: { browse: b } })).rejects.toThrow('only an address');
     expect(b.allowed.size).toBe(0);
     expect([...a.allowed].some(h => h.endsWith('/undefined'))).toBe(false);
+  });
+});
+
+describe('BrowserTools.search', () => {
+  it('asks the server to search with the user\'s session, and passes on its reason', async () => {
+    vi.resetModules();
+    const { loadModule: load } = await import('./helpers/view-harness.js');
+    load('lib/browser-tools.js');
+    globalThis.SB = { client: { supabaseUrl: 'https://sb.test', auth: { getSession: async () => ({ data: { session: { access_token: 'tok' } } }) } } };
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ query: 'cats', results: [{ title: 'T', url: 'https://t.test/', description: 'd' }] }) }));
+    globalThis.fetch = fetchMock;
+    const r = await window.BrowserTools.search('cats');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://sb.test/functions/v1/browser-proxy');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ search: 'cats' });
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer tok');
+    expect(r.results).toHaveLength(1);
+    globalThis.fetch = vi.fn(async () => ({ ok: false, status: 429, json: async () => ({ error: 'You\'ve reached the web search limit for now. Try again later.' }) }));
+    await expect(window.BrowserTools.search('cats')).rejects.toThrow('web search limit');
   });
 });
