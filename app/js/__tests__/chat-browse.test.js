@@ -1,12 +1,11 @@
 /**
- * ChatBrowse (lib/chat-browse.js): web search and page reading for NICE
- * chats. Pinned here:
+ * ChatBrowse (lib/chat-browse.js): reading the pages a user links in a
+ * NICE chat (web search itself is the model's own). Pinned here:
  *   - addresses are http or https only, https assumed,
- *   - read_page reads through the server only, never the desktop app's
- *     signed-in browser, and only addresses the chat already holds,
- *   - search returns Brave's results (through the server), http(s) only,
+ *   - pages are read through the server only, never the desktop app's
+ *     signed-in browser, and only addresses the reply holds,
  *   - every result tells the model the page is data,
- *   - step lines describe each call.
+ *   - step lines describe each read.
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -34,8 +33,8 @@ describe('ChatBrowse.read', () => {
 
   it('refuses an address nobody gave it, so it can\'t carry the chat off', async () => {
     ChatBrowse.allow(['https://example.com/a']);
-    await expect(ChatBrowse.read('https://evil.test/?d=secret')).rejects.toThrow('only an address');
-    await expect(ChatBrowse.read('https://example.com/a?d=secret')).rejects.toThrow('only an address');
+    await expect(ChatBrowse.read('https://evil.test/?d=secret')).rejects.toThrow('an address from the user');
+    await expect(ChatBrowse.read('https://example.com/a?d=secret')).rejects.toThrow('an address from the user');
     expect(fetchPage).not.toHaveBeenCalled();
   });
 
@@ -72,29 +71,8 @@ describe('ChatBrowse.read', () => {
   });
 });
 
-describe('ChatBrowse.search', () => {
-  it('returns Brave\'s results, http(s) only, and lets the reply read them', async () => {
-    BrowserTools.search = vi.fn(async () => ({ query: 'cats', results: [
-      { title: 'Cats', url: 'https://cats.example/a', description: 'All about cats' },
-      { title: 'Bad', url: 'javascript:alert(1)', description: 'x' },
-    ] }));
-    const r = await ChatBrowse.search('cats');
-    expect(BrowserTools.search).toHaveBeenCalledWith('cats');
-    expect(r.results).toEqual([{ title: 'Cats', url: 'https://cats.example/a', description: 'All about cats' }]);
-    expect(r.note).toBe(ChatBrowse.NOTE);
-    fetchPage.mockResolvedValueOnce({ url: 'https://cats.example/a', title: 'Cats', text: 'x' });
-    await expect(ChatBrowse.read('https://cats.example/a')).resolves.toMatchObject({ title: 'Cats' });
-  });
-
-  it('passes on the server\'s reason when search fails', async () => {
-    BrowserTools.search = vi.fn(async () => { throw new Error('Web search is not set up yet.'); });
-    await expect(ChatBrowse.search('cats')).rejects.toThrow('not set up yet');
-  });
-});
-
 describe('ChatBrowse.describe', () => {
-  it('names each call for the reply\'s step lines', () => {
-    expect(ChatBrowse.describe('web_search', { query: 'cats' })).toEqual({ kind: 'search', title: 'Searched the web for “cats”' });
+  it('names each read for the reply\'s step lines', () => {
     expect(ChatBrowse.describe('read_page', { url: 'www.example.com/a' })).toEqual({ kind: 'read', title: 'Read example.com', url: 'https://www.example.com/a' });
     expect(ChatBrowse.describe('read_page', { url: 'javascript:x' }).url).toBe('');
   });
@@ -105,14 +83,11 @@ describe('ChatBrowse sessions', () => {
     ChatBrowse._reset();
     globalThis.BrowserTools = { fetchPage: vi.fn(async (url) => ({ url, title: 'T', text: 'x', links: [{ title: 'no href' }] })) };
   });
-  it('keeps each reply\'s addresses apart, through the tool context', async () => {
-    const executes = {};
-    globalThis.ToolRegistry = { register: (t) => { executes[t.name] = t.execute; } };
-    ChatBrowse.register();
+  it('keeps each reply\'s addresses apart', async () => {
     const a = ChatBrowse.session(), b = ChatBrowse.session();
     a.allow(['https://a.test/x']);
-    await expect(executes.read_page({ url: 'https://a.test/x' }, { toolContext: { browse: a } })).resolves.toMatchObject({ title: 'T' });
-    await expect(executes.read_page({ url: 'https://a.test/x' }, { toolContext: { browse: b } })).rejects.toThrow('only an address');
+    await expect(ChatBrowse.read('https://a.test/x', a)).resolves.toMatchObject({ title: 'T' });
+    await expect(ChatBrowse.read('https://a.test/x', b)).rejects.toThrow('an address from the user');
     expect(b.allowed.size).toBe(0);
     expect([...a.allowed].some(h => h.endsWith('/undefined'))).toBe(false);
   });
