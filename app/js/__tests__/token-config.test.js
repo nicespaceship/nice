@@ -43,13 +43,13 @@ describe('TokenConfig — pool + model catalog', () => {
 });
 
 describe('TokenConfig — model → pool mapping', () => {
-  it('Gemini 2.5 Flash is free (no pool, no weight)', () => {
+  it('Gemini 3.5 Flash-Lite is free (no pool, no weight)', () => {
     expect(TokenConfig.poolFor('gemini-2-5-flash')).toBeNull();
     expect(TokenConfig.weightFor('gemini-2-5-flash')).toBe(0);
     expect(TokenConfig.isFreeModel('gemini-2-5-flash')).toBe(true);
   });
 
-  it('GPT-5 Mini consumes 1 standard token', () => {
+  it('GPT-6 Luna consumes 1 standard token', () => {
     expect(TokenConfig.poolFor('gpt-5-mini')).toBe('standard');
     expect(TokenConfig.weightFor('gpt-5-mini')).toBe(1);
   });
@@ -66,14 +66,14 @@ describe('TokenConfig — model → pool mapping', () => {
     }
   });
 
-  it('DeepSeek V4 Flash and Nemotron 3.5 Super are standard pool weight 1', () => {
+  it('DeepSeek V4.1 Flash and Nemotron 3.5 Super are standard pool weight 1', () => {
     for (const id of ['deepseek-v4-flash', 'nemotron-3-super']) {
       expect(TokenConfig.poolFor(id)).toBe('standard');
       expect(TokenConfig.weightFor(id)).toBe(1);
     }
   });
 
-  it('Kimi K2.6 consumes 3 standard tokens (heaviest standard-pool weight)', () => {
+  it('Kimi K3.1 Pro consumes 3 standard tokens (heaviest standard-pool weight)', () => {
     expect(TokenConfig.poolFor('kimi-k2-6')).toBe('standard');
     expect(TokenConfig.weightFor('kimi-k2-6')).toBe(3);
     const weights = Object.entries(TokenConfig.MODELS)
@@ -82,33 +82,34 @@ describe('TokenConfig — model → pool mapping', () => {
     expect(Math.max(...weights)).toBe(3);
   });
 
-  it('Grok 4.3 consumes 3 standard tokens (frontier pricing, 1M context)', () => {
+  it('Grok 4.7 consumes 3 standard tokens (frontier pricing, 1M context)', () => {
     expect(TokenConfig.poolFor('grok-4-3')).toBe('standard');
     expect(TokenConfig.weightFor('grok-4-3')).toBe(3);
   });
 
-  it('Claude 4.6 Sonnet consumes 3 claude tokens', () => {
+  it('Claude Sonnet 5.5 consumes 2 claude tokens', () => {
     expect(TokenConfig.poolFor('claude-4-6-sonnet')).toBe('claude');
-    expect(TokenConfig.weightFor('claude-4-6-sonnet')).toBe(3);
+    expect(TokenConfig.weightFor('claude-4-6-sonnet')).toBe(2);
   });
 
-  it('Claude 4.7 Opus consumes 10 claude tokens (premium flagship)', () => {
+  it('Claude Opus 5.5 consumes 8 claude tokens (Claude flagship)', () => {
     expect(TokenConfig.poolFor('claude-4-7-opus')).toBe('claude');
-    expect(TokenConfig.weightFor('claude-4-7-opus')).toBe(10);
+    expect(TokenConfig.weightFor('claude-4-7-opus')).toBe(8);
   });
 
-  it('GPT-5.4 Pro is the priciest premium model — weight 20 (>= o3)', () => {
+  it('GPT-6.2 Astra is the priciest premium model, weight 12, above every other premium weight', () => {
     expect(TokenConfig.poolFor('gpt-5-4-pro')).toBe('premium');
-    expect(TokenConfig.weightFor('gpt-5-4-pro')).toBe(20);
-    expect(TokenConfig.weightFor('gpt-5-4-pro')).toBeGreaterThanOrEqual(TokenConfig.weightFor('openai-o3'));
+    expect(TokenConfig.weightFor('gpt-5-4-pro')).toBe(12);
+    const others = Object.entries(TokenConfig.MODELS).filter(([id, m]) => m.pool === 'premium' && id !== 'gpt-5-4-pro');
+    others.forEach(([id]) => expect(TokenConfig.weightFor('gpt-5-4-pro')).toBeGreaterThan(TokenConfig.weightFor(id)));
   });
 
-  it('OpenAI o3 consumes 15 premium tokens (most expensive reasoning)', () => {
+  it('GPT-6.2 Sol consumes 3 premium tokens', () => {
     expect(TokenConfig.poolFor('openai-o3')).toBe('premium');
-    expect(TokenConfig.weightFor('openai-o3')).toBe(15);
+    expect(TokenConfig.weightFor('openai-o3')).toBe(3);
   });
 
-  it('Gemini 2.5 Pro consumes 3 premium tokens', () => {
+  it('Gemini 4 Carbon consumes 3 premium tokens', () => {
     expect(TokenConfig.poolFor('gemini-2-5-pro')).toBe('premium');
     expect(TokenConfig.weightFor('gemini-2-5-pro')).toBe(3);
   });
@@ -161,19 +162,19 @@ describe('TokenConfig — balance math', () => {
   });
 
   it('messagesRemainingFor divides remaining tokens by model weight', () => {
-    // 500 claude tokens / 3 per sonnet message = 166
+    // 500 claude tokens / 2 per sonnet message = 250
     const pools = { claude: { allowance: 500, used: 0, purchased: 0 } };
-    expect(TokenConfig.messagesRemainingFor(pools, 'claude-4-6-sonnet')).toBe(166);
-    // Same budget on Opus (10/msg) = 50 messages
-    expect(TokenConfig.messagesRemainingFor(pools, 'claude-4-7-opus')).toBe(50);
+    expect(TokenConfig.messagesRemainingFor(pools, 'claude-4-6-sonnet')).toBe(250);
+    // Same budget on Opus (8/msg) = 62 messages
+    expect(TokenConfig.messagesRemainingFor(pools, 'claude-4-7-opus')).toBe(62);
   });
 
   it('messagesRemainingFor on premium pool divides by weight', () => {
-    // 500 premium tokens / 15 per o3 message = 33
+    // 500 premium tokens / 3 per Sol message = 166
     const pools = { premium: { allowance: 500, used: 0, purchased: 0 } };
-    expect(TokenConfig.messagesRemainingFor(pools, 'openai-o3')).toBe(33);
-    // GPT-5.4 Pro at weight 20 (priciest model) = 25 messages
-    expect(TokenConfig.messagesRemainingFor(pools, 'gpt-5-4-pro')).toBe(25);
+    expect(TokenConfig.messagesRemainingFor(pools, 'openai-o3')).toBe(166);
+    // GPT-6.2 Astra at weight 12 (priciest model) = 41 messages
+    expect(TokenConfig.messagesRemainingFor(pools, 'gpt-5-4-pro')).toBe(41);
   });
 
   it('messagesRemainingFor reports Infinity for free models', () => {
@@ -213,9 +214,9 @@ describe('TokenConfig — balance math', () => {
 
 describe('TokenConfig — previewDebit', () => {
   it('returns the pool + weight for a paid model', () => {
-    expect(TokenConfig.previewDebit('claude-4-7-opus')).toEqual({ pool: 'claude', amount: 10 });
+    expect(TokenConfig.previewDebit('claude-4-7-opus')).toEqual({ pool: 'claude', amount: 8 });
     expect(TokenConfig.previewDebit('gpt-5-mini')).toEqual({ pool: 'standard', amount: 1 });
-    expect(TokenConfig.previewDebit('openai-o3')).toEqual({ pool: 'premium', amount: 15 });
+    expect(TokenConfig.previewDebit('openai-o3')).toEqual({ pool: 'premium', amount: 3 });
   });
 
   it('returns null for free models', () => {
@@ -279,8 +280,8 @@ describe('TokenConfig — pricing', () => {
   });
 
   it('pricingFor returns the same shape as MODELS[id].pricing', () => {
-    expect(TokenConfig.pricingFor('claude-4-6-sonnet')).toEqual({ input: 3.00, output: 15.00 });
-    expect(TokenConfig.pricingFor('gpt-5-mini')).toEqual({ input: 0.25, output: 2.00 });
+    expect(TokenConfig.pricingFor('claude-4-6-sonnet')).toEqual({ input: 2.00, output: 10.00 });
+    expect(TokenConfig.pricingFor('gpt-5-mini')).toEqual({ input: 0.10, output: 0.50 });
     expect(TokenConfig.pricingFor('gemini-2-5-flash')).toEqual({ input: 0.30, output: 2.50 });
   });
 

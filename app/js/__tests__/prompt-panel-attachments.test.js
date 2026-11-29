@@ -92,7 +92,7 @@ describe('PromptPanel._stageAttachment — soft-fallback', () => {
     await PromptPanel._stageAttachment(pngFile());
     expect(sel.value).toBe('gemini-2.5-flash'); // switched to a vision-capable model
     expect(chipCount()).toBe(1);                // and the image still staged
-    expect(mocks.Notify.send).toHaveBeenCalledWith(expect.objectContaining({ title: 'Switched to Gemini 2.5 Flash' }));
+    expect(mocks.Notify.send).toHaveBeenCalledWith(expect.objectContaining({ title: 'Switched to Gemini 3.5 Flash-Lite' }));
   });
 
   it('does not switch when the selected model already supports the file', async () => {

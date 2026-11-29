@@ -247,8 +247,9 @@ const ToolRegistry = (() => {
       const { data, error } = await SB.functions.invoke('nice-ai', {
         body: {
           messages: [{ role: 'user', content: `Generate ${lang} code for: ${input.prompt}\n\nReturn only the code, no explanation.` }],
-          systemPrompt: `You are a ${lang} code generator. Output clean, production-ready code.`,
-          config: { model: 'claude-haiku-4-5-20251001', max_tokens: 2048 },
+          system: `You are a ${lang} code generator. Output clean, production-ready code.`,
+          model: 'gemini-2-5-flash',
+          max_tokens: 2048,
         },
       });
       if (error) throw new Error(typeof error === 'string' ? error : error.message || 'Code generation failed');
@@ -355,8 +356,9 @@ const ToolRegistry = (() => {
       const { data, error } = await SB.functions.invoke('nice-ai', {
         body: {
           messages: [{ role: 'user', content: `Summarize the following text as a ${len} ${style}:\n\n${input.text}` }],
-          systemPrompt: 'You are a summarization assistant. Be concise and accurate.',
-          config: { model: 'claude-haiku-4-5-20251001', max_tokens: 1024 },
+          system: 'You are a summarization assistant. Be concise and accurate.',
+          model: 'gemini-2-5-flash',
+          max_tokens: 1024,
         },
       });
       if (error) throw new Error(typeof error === 'string' ? error : error.message || 'Summarization failed');

@@ -157,7 +157,7 @@ const SettingsView = (() => {
               ${(typeof VaultView !== 'undefined' && VaultView.MODEL_CATALOG
                 ? VaultView.MODEL_CATALOG.map(m => ({ id: m.id, label: m.name, available: true }))
                 : typeof _getAvailableModels === 'function' ? _getAvailableModels()
-                : [{ id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', available: true }]
+                : [{ id: 'gemini-2.5-flash', label: 'Gemini 3.5 Flash-Lite', available: true }]
               ).map(m => `<option value="${m.id}" ${!m.available ? 'disabled' : ''} ${settings.defaultModel === m.id ? 'selected' : ''}>${m.label}${!m.available ? ' (no key)' : ''}</option>`).join('')}
             </select>
           </div>

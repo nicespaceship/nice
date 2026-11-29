@@ -152,6 +152,14 @@ describe('SpaceCards.threads and historyFor', () => {
 });
 
 describe('SpaceCards.tagLegacy', () => {
+  it('finds a model by the name it had before the 2026-11-28 lineup', () => {
+    expect(SpaceCards.idFromLabel('Gemini 2.5 Flash')).toBe('gemini-2-5-flash');
+    expect(SpaceCards.idFromLabel('NICE Auto → Grok 4.3')).toBe('grok-4-3');
+    expect(SpaceCards.idFromLabel('OpenAI o3')).toBe('openai-o3');
+    expect(SpaceCards.idFromLabel('Claude 4.6 Sonnet')).toBe('claude-4-6-sonnet');
+    expect(SpaceCards.idFromLabel('Grok 4.7')).toBe('grok-4-3');
+  });
+
   it('puts each old reply in the card of the model that answered, or the default card', () => {
     const msgs = SpaceCards.tagLegacy([
       { role: 'user', text: 'Hi' },

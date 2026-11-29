@@ -67,7 +67,7 @@ describe('ChatView', () => {
     mount();
     // Claude needs the Claude add-on, so it gets no card.
     expect(ids(el)).toEqual(['gemini-2-5-flash', 'grok-4-3', 'deepseek-v4-flash']);
-    expect(card(el, 'grok-4-3').querySelector('.space-card-name').textContent).toBe('Grok 4.3');
+    expect(card(el, 'grok-4-3').querySelector('.space-card-name').textContent).toBe('Grok 4.7');
     expect(card(el, 'grok-4-3').querySelector('.space-card-sub').textContent).toBe('xAI · Standard');
   });
 
@@ -277,12 +277,12 @@ describe('ChatView', () => {
     SpaceCards.endLive('gemini-2-5-flash', 'answered');
     await frame();
     expect(card(el, 'gemini-2-5-flash').hasAttribute('aria-busy')).toBe(false);
-    expect(lines()).toEqual(['Gemini 2.5 Flash answered.']);
+    expect(lines()).toEqual(['Gemini 3.5 Flash-Lite answered.']);
     // The same line again is a new line, so it is read again.
     SpaceCards.setLive('gemini-2-5-flash', { text: '' });
     SpaceCards.endLive('gemini-2-5-flash', 'answered');
     await frame();
-    expect(lines()).toEqual(['Gemini 2.5 Flash answered.', 'Gemini 2.5 Flash answered.']);
+    expect(lines()).toEqual(['Gemini 3.5 Flash-Lite answered.', 'Gemini 3.5 Flash-Lite answered.']);
     // Two answers a frame apart: both are read; only the last three lines stay.
     SpaceCards.setLive('gemini-2-5-flash', { text: '' });
     SpaceCards.setLive('grok-4-3', { text: '' });
@@ -291,7 +291,7 @@ describe('ChatView', () => {
     await frame();
     SpaceCards.endLive('grok-4-3', 'answered');
     await frame();
-    expect(lines()).toEqual(['Gemini 2.5 Flash answered.', 'Gemini 2.5 Flash answered.', 'Grok 4.3 answered.']);
+    expect(lines()).toEqual(['Gemini 3.5 Flash-Lite answered.', 'Gemini 3.5 Flash-Lite answered.', 'Grok 4.7 answered.']);
     // A new or reopened chat draws Space again: the old lines go with it.
     ChatView.render(el);
     expect(document.getElementById('space-status')).toBe(status);

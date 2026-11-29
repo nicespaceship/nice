@@ -470,8 +470,10 @@ Output ONLY the JSON object, starting with { and ending with }. No prose, no mar
     const { data, error } = await SB.functions.invoke('nice-ai', {
       body: {
         messages: [{ role: 'user', content: userPrompt }],
-        systemPrompt,
-        config: { model: 'claude-haiku-4-5-20251001', max_tokens: 2048, temperature: 0.5 },
+        system: systemPrompt,
+        model: 'gemini-2-5-flash',
+        max_tokens: 2048,
+        temperature: 0.5,
       },
     });
 

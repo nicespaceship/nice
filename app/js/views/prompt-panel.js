@@ -1848,7 +1848,7 @@ The user's code runs in a browser preview. Generate production-quality code.`;
 
   /**
    * Soft-fallback entry point after a file is chosen. If the selected model
-   * can't read the file's modality, auto-switch to Gemini 2.5 Flash (our
+   * can't read the file's modality, auto-switch to Gemini 3.5 Flash-Lite (our
    * catch-all: images + PDFs + text) and toast why.
    */
   function _ensureModelForCapability(cap) {
@@ -1866,7 +1866,7 @@ The user's code runs in a browser preview. Generate production-quality code.`;
       if (typeof Notify !== 'undefined') {
         Notify.send({
           title: `No ${humanSingular}-capable model available`,
-          message: 'Enable Gemini 2.5 Flash in Security → Integrations to attach this file type.',
+          message: 'Enable Gemini 3.5 Flash-Lite in Security → Integrations to attach this file type.',
           type: 'warning',
         });
       }
@@ -1876,7 +1876,7 @@ The user's code runs in a browser preview. Generate production-quality code.`;
     _lastModelValue = opt.value;
     if (typeof Notify !== 'undefined') {
       Notify.send({
-        title: 'Switched to Gemini 2.5 Flash',
+        title: 'Switched to Gemini 3.5 Flash-Lite',
         message: `Auto-selected a model that reads ${humanPlural}.`,
         type: 'system',
       });
@@ -1930,7 +1930,7 @@ The user's code runs in a browser preview. Generate production-quality code.`;
         if (typeof Notify !== 'undefined') {
           Notify.send({
             title: 'No selected model reads this file',
-            message: `Select a model that reads ${_CAP_NOUNS[cap] || cap}, such as Gemini 2.5 Flash, then attach it again.`,
+            message: `Select a model that reads ${_CAP_NOUNS[cap] || cap}, such as Gemini 3.5 Flash-Lite, then attach it again.`,
             type: 'warning',
           });
         }
@@ -2722,7 +2722,7 @@ The user's code runs in a browser preview. Generate production-quality code.`;
     if (busy !== _sending) _setSending(busy);
   }
 
-  // "To Gemini 2.5 Flash" / "To 3 models" beside the send button on Space,
+  // "To Gemini 3.5 Flash-Lite" / "To 3 models" beside the send button on Space,
   // where the cards replace the model dropdown.
   function _renderTargets() {
     const label = _panel?.querySelector('#nice-ai-targets');
@@ -3484,7 +3484,7 @@ The user's code runs in a browser preview. Generate production-quality code.`;
             <div class="nice-ai-toolbar-right">
               <span class="nice-ai-targets" id="nice-ai-targets" aria-live="polite" hidden></span>
               <select class="nice-ai-model-select" id="nice-ai-model" title="Select model" data-allow-zoom>
-                <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash</option>
+                <option value="gemini-2.5-flash" selected>Gemini 3.5 Flash-Lite</option>
               </select>
               <button class="nice-ai-tts-mute" id="nice-ai-tts-mute" aria-label="JARVIS voice" title="JARVIS voice" style="display:none">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>

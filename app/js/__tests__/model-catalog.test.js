@@ -64,7 +64,7 @@ describe('ModelCatalog.getById', () => {
   it('returns the entry for a known id', () => {
     const m = getById('claude-4-7-opus');
     expect(m).not.toBeNull();
-    expect(m.name).toBe('Claude 4.7 Opus');
+    expect(m.name).toBe('Claude Opus 5.5');
     expect(m.provider).toBe('Anthropic');
   });
 

@@ -151,7 +151,7 @@ const LLMConfig = (() => {
     // For nice-auto, ask ModelIntel; if it returns nothing, fall back to
     // model_profile.fallback (NOT a hardcoded premium default — that would
     // silently upgrade free-tier agents to premium models).
-    // Default model is the always-free Gemini 2.5 Flash so an agent
+    // Default model is the always-free Gemini 3.5 Flash-Lite so an agent
     // without an explicit profile can never accidentally drain a paid
     // pool. Premium models must be set explicitly via model_profile.
     let model = (profile && profile.preferred) || cfg.llm_engine || 'gemini-2-5-flash';

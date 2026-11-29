@@ -2,7 +2,7 @@
    NICE — Vault View (Models)
    AI Model selector. NICE is the LLM provider — users toggle which
    models their agents can use, gated by their plan + add-ons.
-     - Free models: always on, no tokens consumed (Gemini 2.5 Flash)
+     - Free models: always on, no tokens consumed (Gemini 3.5 Flash-Lite)
      - Standard pool: included in Pro
      - Claude pool: requires Claude add-on
      - Premium pool: requires Premium add-on
@@ -198,7 +198,7 @@ const VaultView = (() => {
         <div class="vault-balance-bar">
           <div class="vault-balance-info">
             <span class="vault-balance-label">Free plan</span>
-            <span class="vault-balance-num">Gemini 2.5 Flash only</span>
+            <span class="vault-balance-num">Gemini 3.5 Flash-Lite only</span>
           </div>
           <div class="vault-balance-actions">
             <button class="btn btn-sm btn-primary" id="vault-upgrade">Upgrade to Pro</button>

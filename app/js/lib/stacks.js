@@ -21,9 +21,9 @@ const Stacks = (() => {
     free: {
       id: 'free',
       name: 'Free Tier',
-      tagline: 'Gemini 2.5 Flash. Always free.',
+      tagline: 'Gemini 3.5 Flash-Lite. Always free.',
       icon: '🆓',
-      description: 'Gemini 2.5 Flash on every task. Zero cost. Always available, even without a subscription.',
+      description: 'Gemini 3.5 Flash-Lite on every task. Zero cost. Always available, even without a subscription.',
       models: ['gemini-2-5-flash'],
       requires: { pro: false, addons: [] },
       niceAutoRouting: {
@@ -52,7 +52,7 @@ const Stacks = (() => {
       name: 'Builder',
       tagline: 'Code, debug, deploy.',
       icon: '🔨',
-      description: 'Solo developers shipping code. GPT-5.4 Pro for agentic coding tasks, fast iteration on cheap budget models, free chitchat.',
+      description: 'Solo developers shipping code. GPT-6.2 Astra for agentic coding tasks, fast iteration on cheap budget models, free chitchat.',
       models: ['gpt-5-4-pro', 'gpt-5-mini', 'gemini-2-5-flash'],
       requires: { pro: true, addons: ['premium'] },
       niceAutoRouting: {
@@ -67,7 +67,7 @@ const Stacks = (() => {
       name: 'Researcher',
       tagline: 'Long context. Multimodal synthesis.',
       icon: '🔭',
-      description: 'Long documents, citation-heavy work, multi-source synthesis. Grok 4.3 for reasoning-heavy research, Gemini 2.5 Pro for multimodal reasoning, Flash for cheap parallel runs.',
+      description: 'Long documents, citation-heavy work, multi-source synthesis. Grok 4.7 for reasoning-heavy research, Gemini 4 Carbon for multimodal reasoning, Flash for cheap parallel runs.',
       models: ['grok-4-3', 'gemini-2-5-pro', 'gemini-2-5-flash'],
       requires: { pro: true, addons: ['premium'] },
       niceAutoRouting: {
@@ -82,7 +82,7 @@ const Stacks = (() => {
       name: 'Writer',
       tagline: 'Long-form content. Brand voice.',
       icon: '✍️',
-      description: 'Marketing, blog posts, press releases, brand work. Claude Opus for final polish, Sonnet for first drafts, GPT-5 mini for quick edits.',
+      description: 'Marketing, blog posts, press releases, brand work. Claude Opus for final polish, Sonnet for first drafts, GPT-6 Luna for quick edits.',
       models: ['claude-4-7-opus', 'claude-4-6-sonnet', 'gpt-5-mini', 'gemini-2-5-flash'],
       requires: { pro: true, addons: ['claude'] },
       niceAutoRouting: {
@@ -115,7 +115,7 @@ const Stacks = (() => {
       name: 'Analyst',
       tagline: 'Hard reasoning. STEM. Math.',
       icon: '📊',
-      description: 'Frontier reasoning for the hardest problems. OpenAI o3 for primary reasoning, Claude Opus as a cross-check path, Flash for cheap parallel runs.',
+      description: 'Frontier reasoning for the hardest problems. GPT-6.2 Sol for primary reasoning, Claude Opus as a cross-check path, Flash for cheap parallel runs.',
       models: ['openai-o3', 'claude-4-7-opus', 'gemini-2-5-flash'],
       requires: { pro: true, addons: ['claude', 'premium'] },
       niceAutoRouting: {

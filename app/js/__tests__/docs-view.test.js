@@ -25,10 +25,10 @@ describe('DocsView AI Models table', () => {
 
   it('labels each model with the pool that pays for it', () => {
     const byName = Object.fromEntries(rows().map(r => [r[0], r]));
-    expect(byName['Gemini 2.5 Flash'][2]).toBe('Free');
-    expect(byName['GPT-5 mini'][2]).toBe('Standard');
-    expect(byName['Claude 4.6 Sonnet'][2]).toBe('Claude');
-    expect(byName['OpenAI o3'][2]).toBe('Premium');
+    expect(byName['Gemini 3.5 Flash-Lite'][2]).toBe('Free');
+    expect(byName['GPT-6 Luna'][2]).toBe('Standard');
+    expect(byName['Claude Sonnet 5.5'][2]).toBe('Claude');
+    expect(byName['GPT-6.2 Sol'][2]).toBe('Premium');
   });
 
   it('has a pool for every catalog model except the free one', () => {
