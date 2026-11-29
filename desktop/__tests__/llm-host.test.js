@@ -6,7 +6,7 @@ import os from 'os';
 import path from 'path';
 
 const require = createRequire(import.meta.url);
-const { createLlmHost, parseModel, _redact, secureStoreAvailable, _anthropicBody, _openaiBody, _geminiBody, PROVIDERS } = require('../llm-host.js');
+const { createLlmHost, searchKind, parseModel, _redact, secureStoreAvailable, _anthropicBody, _openaiBody, _geminiBody, PROVIDERS } = require('../llm-host.js');
 
 // Stands in for Electron's safeStorage: reversible, but never the plain key.
 const safe = (available = true) => ({
@@ -365,6 +365,28 @@ describe('web search', () => {
     expect(out.web_search).toEqual({ note: 'failed' });
     expect(out.content[0].text).toBe('Plain.');
     await expect(searchWith('openai', 'm-1', () => json(401, { error: { message: 'bad key' } }))).rejects.toMatchObject({ code: 'EKEY' });
+  });
+
+  it('agrees with the page on which own-key models search (OwnKeys.canSearch)', () => {
+    const OwnKeys = require('../../app/js/lib/own-keys.js');
+    const cases = [['anthropic', 'claude-x'], ['google', 'gemini-x'], ['openai', 'gpt-4o'], ['xai', 'grok-4.7'], ['deepseek', 'deepseek-flash'],
+      ['groq', 'openai/gpt-oss-120b'], ['groq', 'llama-4-scout'], ['moonshot', 'kimi-x'], ['nvidia', 'nemotron']];
+    for (const [provider, model] of cases) expect(OwnKeys.canSearch('byo:' + provider + ':' + model)).toBe(!!searchKind(provider, model));
+  });
+
+  it('sends an older OpenAI model the output limit it takes, and a reply with tools no search', async () => {
+    const { calls } = await searchWith('openai', 'gpt-4-0613', () => json(200, { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: 'ok' }] }] }));
+    expect(calls[0].sent.max_output_tokens).toBe(4096);
+    const { fetch, host } = hostWith(() => json(200, { data: [{ id: 'x' }] }));
+    await host.setKey('openai', 'sk-abcdefgh12345');
+    fetch.mockImplementation(async () => json(200, { choices: [{ finish_reason: 'stop', message: { content: 'Plain.' } }] }));
+    const out = await host.chat({ model: 'byo:openai:gpt-6', web_search: true, tools, messages });
+    expect(fetch.mock.calls.at(-1)[0]).toMatch(/chat\/completions$/);
+    expect(out.web_search).toBeUndefined();
+  });
+
+  it('doesn\'t answer again without search after an outage', async () => {
+    await expect(searchWith('openai', 'm-1', () => json(503, { error: { message: 'down' } }))).rejects.toMatchObject({ code: 'EPROVIDER', status: 503 });
   });
 
   it('treats a search reply with no answer as a failed search', async () => {

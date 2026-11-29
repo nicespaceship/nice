@@ -318,6 +318,11 @@ function _anthropicReply(r) {
   return { content, stop_reason: stop, usage: { input_tokens: u.input_tokens || 0, output_tokens: u.output_tokens || 0 }, model: r.model };
 }
 
+const _reasoning = (p, model) => !!p.newParams && /^(o\d|gpt-[5-9])/.test(model);
+// Reasoning spends from the same budget as the answer. Older GPT-4 and 3.5
+// models stop at 4096.
+const _maxOut = (p, model, body) => body.max_tokens || (_reasoning(p, model) ? 32000 : /^gpt-(3\.5|4)(-turbo|-\d|$)/.test(model) ? 4096 : 8192);
+
 function _openaiBody(p, model, body) {
   const { system, messages } = _splitSystem(body.messages);
   const out = [];
@@ -348,11 +353,8 @@ function _openaiBody(p, model, body) {
   const req = { model, messages: out };
   // OpenAI's reasoning models take max_completion_tokens and only the
   // default temperature.
-  const reasoning = p.newParams && /^(o\d|gpt-[5-9])/.test(model);
-  // Reasoning spends from the same budget as the answer.
-  // Older GPT-4 and 3.5 models stop at 4096.
-  const maxOut = body.max_tokens || (reasoning ? 32000 : /^gpt-(3\.5|4)(-turbo|-\d|$)/.test(model) ? 4096 : 8192);
-  req[p.newParams ? 'max_completion_tokens' : 'max_tokens'] = maxOut;
+  const reasoning = _reasoning(p, model);
+  req[p.newParams ? 'max_completion_tokens' : 'max_tokens'] = _maxOut(p, model, body);
   if (typeof body.temperature === 'number' && !reasoning && !p.noTemperature) req.temperature = body.temperature;
   if (Array.isArray(body.tools) && body.tools.length) {
     req.tools = body.tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description || '', parameters: t.parameters || { type: 'object', properties: {} } } }));
@@ -474,7 +476,9 @@ async function _searchClaude(fetchFn, p, auth, model, body) {
   const blocks = [];
   let used = 0, inTok = 0, outTok = 0, r;
   for (let turn = 0; turn < 3; turn++) {
-    req.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: Math.max(1, SEARCH_USES - used) }];
+    // A paused turn carries on only while the reply has searches left.
+    if (turn && used >= SEARCH_USES) break;
+    req.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: SEARCH_USES - used }];
     const msgs = blocks.length ? [...req.messages, { role: 'assistant', content: blocks }] : req.messages;
     r = await _request(fetchFn, p.base + '/messages', { ...auth, body: { ...req, messages: msgs } });
     blocks.push(...(r.content || []));
@@ -500,6 +504,7 @@ async function _searchGemini(fetchFn, p, auth, model, body) {
   const req = { ..._geminiBody(body, model), tools: [{ google_search: {} }] };
   const r = await _request(fetchFn, p.base + '/models/' + encodeURIComponent(model) + ':generateContent', { ...auth, body: req });
   const out = _geminiReply(r, model);
+  if (!out.content.some(x => x.type === 'text' && x.text.trim())) fail('EPROVIDER', p.label + ' sent no answer.');
   const g = ((r.candidates || [])[0] || {}).groundingMetadata || {};
   const citations = [];
   (g.groundingChunks || []).forEach(ch => _cite(citations, ch && ch.web && ch.web.uri, ch && ch.web && ch.web.title));
@@ -526,7 +531,7 @@ async function _searchResponses(fetchFn, p, auth, model, body) {
     }).filter(Boolean);
     if (c.length) input.push({ role: 'user', content: c });
   }
-  const r = await _request(fetchFn, p.base + '/responses', { ...auth, body: { model, input, tools: [{ type: 'web_search' }], max_output_tokens: body.max_tokens || 32000 } });
+  const r = await _request(fetchFn, p.base + '/responses', { ...auth, body: { model, input, tools: [{ type: 'web_search' }], max_output_tokens: _maxOut(p, model, body) } });
   let text = '';
   const citations = [];
   for (const item of Array.isArray(r.output) ? r.output : []) {
@@ -589,8 +594,10 @@ async function chat(fetchFn, store, body) {
   if (p.sees && !p.sees(model)) body = _withoutImages(body, model);
   const auth = { method: 'POST', headers: _authHeaders(p, key), key, label: p.label };
   if (body.web_search === true) {
+    // A reply with tools of its own doesn't search (as on nice-ai).
+    if (Array.isArray(body.tools) && body.tools.length) return _plainChat(fetchFn, p, auth, model, body);
     body = _withDate(body);
-    const kind = Array.isArray(body.tools) && body.tools.length ? null : searchKind(provider, model);
+    const kind = searchKind(provider, model);
     if (!kind) return { ...(await _plainChat(fetchFn, p, auth, model, body)), web_search: { note: 'unsupported' } };
     try {
       if (kind === 'anthropic') return await _searchClaude(fetchFn, p, auth, model, body);
@@ -598,10 +605,12 @@ async function chat(fetchFn, store, body) {
       if (kind === 'responses') return await _searchResponses(fetchFn, p, auth, model, body);
       return await _searchCompat(fetchFn, p, auth, model, body, kind);
     } catch (e) {
-      // A provider that refuses the request with its search tool on still
-      // answers without it. A refused key, a rate limit or a timeout would
-      // fail the same way again, so those go back as they are.
-      if (!(e instanceof LlmHostError) || e.code !== 'EPROVIDER') throw e;
+      // A provider that refuses the request with its search tool on (a 400
+      // or 422), or a search reply with no answer (no status), still answers
+      // without search. Anything else (a refused key, a rate limit, a
+      // timeout, an outage, a request too large) would fail the same way
+      // again, so it goes back as it is.
+      if (!(e instanceof LlmHostError) || e.code !== 'EPROVIDER' || (e.status && e.status !== 400 && e.status !== 422)) throw e;
       return { ...(await _plainChat(fetchFn, p, auth, model, body)), web_search: { note: 'failed' } };
     }
   }
@@ -648,4 +657,4 @@ function createLlmHost({ file, safeStorage, fetch: fetchFn = globalThis.fetch })
   };
 }
 
-module.exports = { createLlmHost, KeyStore, secureStoreAvailable, LlmHostError, PROVIDERS, parseModel, _redact, _anthropicBody, _openaiBody, _geminiBody, _anthropicReply, _openaiReply, _geminiReply };
+module.exports = { createLlmHost, searchKind, KeyStore, secureStoreAvailable, LlmHostError, PROVIDERS, parseModel, _redact, _anthropicBody, _openaiBody, _geminiBody, _anthropicReply, _openaiReply, _geminiReply };
