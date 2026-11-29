@@ -16,6 +16,11 @@
  *          tools?: [{ name, description, parameters }], temperature?, max_tokens? }
  *        content is a string or parts: text, tool_use, tool_result, image_url
  *   out: { content: [text | tool_use parts], stop_reason, usage, model }
+ *
+ * web_search: true (with no tools) has the model search the web with its
+ * provider's own tool, as nice-ai does for NICE's models, on the user's
+ * key and bill; the reply then also carries citations: [{ url, title }],
+ * Gemini's search_suggestions, and web_search: { note } when it couldn't.
  */
 
 const fs = require('fs');
@@ -313,6 +318,11 @@ function _anthropicReply(r) {
   return { content, stop_reason: stop, usage: { input_tokens: u.input_tokens || 0, output_tokens: u.output_tokens || 0 }, model: r.model };
 }
 
+const _reasoning = (p, model) => !!p.newParams && /^(o\d|gpt-[5-9])/.test(model);
+// Reasoning spends from the same budget as the answer. Older GPT-4 and 3.5
+// models stop at 4096.
+const _maxOut = (p, model, body) => body.max_tokens || (_reasoning(p, model) ? 32000 : /^gpt-(3\.5|4)(-turbo|-\d|$)/.test(model) ? 4096 : 8192);
+
 function _openaiBody(p, model, body) {
   const { system, messages } = _splitSystem(body.messages);
   const out = [];
@@ -343,11 +353,8 @@ function _openaiBody(p, model, body) {
   const req = { model, messages: out };
   // OpenAI's reasoning models take max_completion_tokens and only the
   // default temperature.
-  const reasoning = p.newParams && /^(o\d|gpt-[5-9])/.test(model);
-  // Reasoning spends from the same budget as the answer.
-  // Older GPT-4 and 3.5 models stop at 4096.
-  const maxOut = body.max_tokens || (reasoning ? 32000 : /^gpt-(3\.5|4)(-turbo|-\d|$)/.test(model) ? 4096 : 8192);
-  req[p.newParams ? 'max_completion_tokens' : 'max_tokens'] = maxOut;
+  const reasoning = _reasoning(p, model);
+  req[p.newParams ? 'max_completion_tokens' : 'max_tokens'] = _maxOut(p, model, body);
   if (typeof body.temperature === 'number' && !reasoning && !p.noTemperature) req.temperature = body.temperature;
   if (Array.isArray(body.tools) && body.tools.length) {
     req.tools = body.tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description || '', parameters: t.parameters || { type: 'object', properties: {} } } }));
@@ -431,6 +438,134 @@ function _geminiReply(r, model) {
   return { content, stop_reason: stop, usage: { input_tokens: u.promptTokenCount || 0, output_tokens: u.candidatesTokenCount || 0 }, model: r.modelVersion || model };
 }
 
+/* ── Web search ──────────────────────────────────────────────────────── */
+
+// How a provider's model searches the web, or null: Claude's web search
+// tool, Gemini's Google Search, OpenAI's and xAI's Responses API, Groq's
+// browser search (GPT-OSS only) and DeepSeek's. Kimi's server never ran a
+// search for a recent event in NICE's tests, and NVIDIA has none.
+function searchKind(provider, model) {
+  if (provider === 'anthropic') return 'anthropic';
+  if (provider === 'google') return 'gemini';
+  if (provider === 'openai' || provider === 'xai') return 'responses';
+  if (provider === 'groq') return /gpt-oss/.test(model) ? 'groq' : null;
+  if (provider === 'deepseek') return 'deepseek';
+  return null;
+}
+
+const SEARCH_USES = 3;     // Claude searches per reply
+const CITATIONS_MAX = 12;
+
+function _cite(list, url, title) {
+  if (typeof url !== 'string' || list.length >= CITATIONS_MAX) return;
+  let u;
+  try { u = new URL(url); } catch { return; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:' || list.some(c => c.url === u.href)) return;
+  list.push({ url: u.href, title: typeof title === 'string' && title.trim() ? title.trim().slice(0, 200) : u.hostname });
+}
+
+// A model doesn't know today's date, and without it may decide a recent
+// event hasn't happened and never search.
+function _withDate(body) {
+  const line = 'Today is ' + new Date().toISOString().slice(0, 10) + ' (UTC).';
+  return { ...body, messages: [{ role: 'system', content: line }, ...body.messages] };
+}
+
+async function _searchClaude(fetchFn, p, auth, model, body) {
+  const req = _anthropicBody(model, body);
+  const blocks = [];
+  let used = 0, inTok = 0, outTok = 0, r;
+  for (let turn = 0; turn < 3; turn++) {
+    // A paused turn carries on only while the reply has searches left.
+    if (turn && used >= SEARCH_USES) break;
+    req.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: SEARCH_USES - used }];
+    const msgs = blocks.length ? [...req.messages, { role: 'assistant', content: blocks }] : req.messages;
+    r = await _request(fetchFn, p.base + '/messages', { ...auth, body: { ...req, messages: msgs } });
+    blocks.push(...(r.content || []));
+    used += (r.usage && r.usage.server_tool_use && r.usage.server_tool_use.web_search_requests) || 0;
+    inTok += (r.usage && r.usage.input_tokens) || 0;
+    outTok += (r.usage && r.usage.output_tokens) || 0;
+    if (r.stop_reason !== 'pause_turn') break;
+  }
+  // The answer is the text after the last search, not "I'll look that up".
+  let last = -1;
+  blocks.forEach((b, i) => { if (b && b.type !== 'text') last = i; });
+  let answer = blocks.slice(last + 1).filter(b => b && b.type === 'text');
+  if (!answer.length) answer = blocks.filter(b => b && b.type === 'text');
+  const citations = [];
+  answer.forEach(b => (b.citations || []).forEach(c => _cite(citations, c && c.url, c && c.title)));
+  if (!citations.length) blocks.forEach(b => { if (b && b.type === 'web_search_tool_result' && Array.isArray(b.content)) b.content.forEach(x => _cite(citations, x && x.url, x && x.title)); });
+  const text = answer.map(b => b.text || '').join('').trim();
+  if (!text) fail('EPROVIDER', p.label + ' sent no answer.');
+  return { content: [{ type: 'text', text }], stop_reason: r.stop_reason === 'max_tokens' || r.stop_reason === 'pause_turn' ? 'max_tokens' : 'end_turn', usage: { input_tokens: inTok, output_tokens: outTok }, model: r.model, citations };
+}
+
+async function _searchGemini(fetchFn, p, auth, model, body) {
+  const req = { ..._geminiBody(body, model), tools: [{ google_search: {} }] };
+  const r = await _request(fetchFn, p.base + '/models/' + encodeURIComponent(model) + ':generateContent', { ...auth, body: req });
+  const out = _geminiReply(r, model);
+  if (!out.content.some(x => x.type === 'text' && x.text.trim())) fail('EPROVIDER', p.label + ' sent no answer.');
+  const g = ((r.candidates || [])[0] || {}).groundingMetadata || {};
+  const citations = [];
+  (g.groundingChunks || []).forEach(ch => _cite(citations, ch && ch.web && ch.web.uri, ch && ch.web && ch.web.title));
+  const sug = g.searchEntryPoint && g.searchEntryPoint.renderedContent;
+  return { ...out, citations, ...(typeof sug === 'string' && sug && sug.length <= 20000 ? { search_suggestions: sug } : {}) };
+}
+
+async function _searchResponses(fetchFn, p, auth, model, body) {
+  const { system, messages } = _splitSystem(body.messages);
+  const input = [];
+  if (system) input.push({ role: 'system', content: system });
+  for (const m of messages) {
+    const parts = _parts(m.content);
+    if (m.role === 'assistant') {
+      const t = parts.filter(x => x.type === 'text').map(x => x.text).join('\n').trim();
+      if (t) input.push({ role: 'assistant', content: t });
+      continue;
+    }
+    const c = parts.map(x => {
+      if (x.type === 'text') return x.text ? { type: 'input_text', text: x.text } : null;
+      if (x.type === 'tool_result') return { type: 'input_text', text: _resultText(x.content) };
+      if (x.type === 'image_url' && x.image_url && x.image_url.url) return { type: 'input_image', image_url: x.image_url.url };
+      return { type: 'input_text', text: _leftOut(x).text };
+    }).filter(Boolean);
+    if (c.length) input.push({ role: 'user', content: c });
+  }
+  const r = await _request(fetchFn, p.base + '/responses', { ...auth, body: { model, input, tools: [{ type: 'web_search' }], max_output_tokens: _maxOut(p, model, body) } });
+  let text = '';
+  const citations = [];
+  for (const item of Array.isArray(r.output) ? r.output : []) {
+    if (!item || item.type !== 'message' || !Array.isArray(item.content)) continue;
+    for (const c of item.content) {
+      if (!c || c.type !== 'output_text' || typeof c.text !== 'string') continue;
+      text += (text ? '\n\n' : '') + c.text;
+      (c.annotations || []).forEach(a => { if (a && a.type === 'url_citation') _cite(citations, a.url, a.title); });
+    }
+  }
+  if (!citations.length && Array.isArray(r.citations)) r.citations.forEach(c => _cite(citations, typeof c === 'string' ? c : c && c.url, c && c.title));
+  if (!text.trim()) fail('EPROVIDER', p.label + ' sent no answer.');
+  const u = r.usage || {};
+  return { content: [{ type: 'text', text: text.trim() }], stop_reason: r.status === 'incomplete' ? 'max_tokens' : 'end_turn', usage: { input_tokens: u.input_tokens || 0, output_tokens: u.output_tokens || 0 }, model: r.model || model, citations };
+}
+
+async function _searchCompat(fetchFn, p, auth, model, body, kind) {
+  const req = _openaiBody(p, model, body);
+  req.tools = [{ type: kind === 'groq' ? 'browser_search' : 'deepseek_web_search' }];
+  // Groq's advice for browser search: low effort keeps it to a few searches.
+  if (kind === 'groq') req.reasoning_effort = 'low';
+  const r = await _request(fetchFn, p.base + '/chat/completions', { ...auth, body: req });
+  const msg = (((r.choices || [])[0]) || {}).message || {};
+  const citations = [];
+  (msg.annotations || []).forEach(a => _cite(citations, a && ((a.url_citation && a.url_citation.url) || a.url), a && ((a.url_citation && a.url_citation.title) || a.title)));
+  (msg.executed_tools || []).forEach(t => ((t && t.search_results && t.search_results.results) || []).forEach(x => _cite(citations, x && x.url, x && x.title)));
+  let text = typeof msg.content === 'string' ? msg.content : '';
+  // GPT-OSS marks its sources inline (【4†L1-L5】); the sources show apart.
+  if (kind === 'groq') text = text.replace(/【[^】]*】/g, '');
+  if (!text.trim()) fail('EPROVIDER', p.label + ' sent no answer.');
+  const out = _openaiReply({ ...r, choices: [{ ...(r.choices || [])[0], message: { content: text } }] });
+  return { ...out, citations };
+}
+
 /** 'byo:<provider>:<model>' → { provider, model }. The model id may hold ':'. */
 function parseModel(id) {
   const m = /^byo:([a-z]+):(.+)$/.exec(String(id || ''));
@@ -458,6 +593,31 @@ async function chat(fetchFn, store, body) {
   if (!key) fail('ENOKEY', 'There is no ' + p.label + ' key. Add one in API keys.');
   if (p.sees && !p.sees(model)) body = _withoutImages(body, model);
   const auth = { method: 'POST', headers: _authHeaders(p, key), key, label: p.label };
+  if (body.web_search === true) {
+    // A reply with tools of its own doesn't search (as on nice-ai).
+    if (Array.isArray(body.tools) && body.tools.length) return _plainChat(fetchFn, p, auth, model, body);
+    body = _withDate(body);
+    const kind = searchKind(provider, model);
+    if (!kind) return { ...(await _plainChat(fetchFn, p, auth, model, body)), web_search: { note: 'unsupported' } };
+    try {
+      if (kind === 'anthropic') return await _searchClaude(fetchFn, p, auth, model, body);
+      if (kind === 'gemini') return await _searchGemini(fetchFn, p, auth, model, body);
+      if (kind === 'responses') return await _searchResponses(fetchFn, p, auth, model, body);
+      return await _searchCompat(fetchFn, p, auth, model, body, kind);
+    } catch (e) {
+      // A provider that refuses the request with its search tool on (a 400
+      // or 422), or a search reply with no answer (no status), still answers
+      // without search. Anything else (a refused key, a rate limit, a
+      // timeout, an outage, a request too large) would fail the same way
+      // again, so it goes back as it is.
+      if (!(e instanceof LlmHostError) || e.code !== 'EPROVIDER' || (e.status && e.status !== 400 && e.status !== 422)) throw e;
+      return { ...(await _plainChat(fetchFn, p, auth, model, body)), web_search: { note: 'failed' } };
+    }
+  }
+  return _plainChat(fetchFn, p, auth, model, body);
+}
+
+async function _plainChat(fetchFn, p, auth, model, body) {
   if (p.kind === 'anthropic') {
     return _anthropicReply(await _request(fetchFn, p.base + '/messages', { ...auth, body: _anthropicBody(model, body) }));
   }
@@ -497,4 +657,4 @@ function createLlmHost({ file, safeStorage, fetch: fetchFn = globalThis.fetch })
   };
 }
 
-module.exports = { createLlmHost, KeyStore, secureStoreAvailable, LlmHostError, PROVIDERS, parseModel, _redact, _anthropicBody, _openaiBody, _geminiBody, _anthropicReply, _openaiReply, _geminiReply };
+module.exports = { createLlmHost, searchKind, KeyStore, secureStoreAvailable, LlmHostError, PROVIDERS, parseModel, _redact, _anthropicBody, _openaiBody, _geminiBody, _anthropicReply, _openaiReply, _geminiReply };

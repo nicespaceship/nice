@@ -941,8 +941,9 @@ const AgentExecutor = (() => {
       // Gemini Flash inside nice-ai and surface a toast. Without this, the
       // catalog's llm_engine would 402 every dispatch for non-subscribers.
       ...(ownKey ? {} : { auto_downgrade: true }),
-      // The model searches the web with its own provider's tool (nice-ai).
-      ...(!ownKey && callOpts && callOpts.webSearch ? { web_search: true } : {}),
+      // The model searches the web with its own provider's tool (nice-ai, or
+      // the desktop host for a model on the user's own key).
+      ...(callOpts && callOpts.webSearch ? { web_search: true } : {}),
     };
     if (Array.isArray(toolsSchema) && toolsSchema.length > 0) {
       // noTools models (tool passthrough unverified through nice-ai's
@@ -1256,7 +1257,8 @@ const AgentExecutor = (() => {
    *   - onStep: function(step) callback per step
    *   - toolContext: passed to every tool call as ctx.toolContext (a reply's own state, e.g. ChatBrowse's session)
    *   - webSearch: the model searches the web with its own provider's tool
-   *     (NICE's models; nice-ai's web_search). The turn result then carries
+   *     (nice-ai's web_search, or the desktop host's for an own-key model).
+   *     The turn result then carries
    *     `search`: { citations, suggestions?, note? }
    *   - onTurn: function(turnResult) callback per turn
    *   - approvalMode: 'review' | 'autonomous' (gates side-effect tools)

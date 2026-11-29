@@ -40,6 +40,16 @@ const OwnKeys = (() => {
     return { provider: rest.slice(0, at), model: rest.slice(at + 1) };
   }
 
+  /* Whether an own-key model searches the web with its provider's own tool
+     (desktop/llm-host.js searchKind, which decides; this mirrors it for the
+     page): Claude, Gemini, OpenAI, xAI, DeepSeek, and GPT-OSS on Groq. */
+  function canSearch(id) {
+    const m = parse(id);
+    if (!m) return false;
+    if (m.provider === 'groq') return /gpt-oss/.test(m.model);
+    return ['anthropic', 'google', 'openai', 'xai', 'deepseek'].includes(m.provider);
+  }
+
   function _emit(kind) {
     if (typeof document !== 'undefined') document.dispatchEvent(new CustomEvent(EVENT, { detail: { kind } }));
   }
@@ -318,7 +328,7 @@ const OwnKeys = (() => {
   }
 
   return {
-    EVENT, PREFIX, available, isOwnKey, idFor, parse, load, groups, models, label, providerLabel,
+    EVENT, PREFIX, available, isOwnKey, idFor, parse, canSearch, load, groups, models, label, providerLabel,
     isOn, setOn, switchedOn, chat, openKeys, closeKeys,
     _test: { reset: _reset },
   };

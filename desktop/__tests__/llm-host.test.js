@@ -6,7 +6,7 @@ import os from 'os';
 import path from 'path';
 
 const require = createRequire(import.meta.url);
-const { createLlmHost, parseModel, _redact, secureStoreAvailable, _anthropicBody, _openaiBody, _geminiBody, PROVIDERS } = require('../llm-host.js');
+const { createLlmHost, searchKind, parseModel, _redact, secureStoreAvailable, _anthropicBody, _openaiBody, _geminiBody, PROVIDERS } = require('../llm-host.js');
 
 // Stands in for Electron's safeStorage: reversible, but never the plain key.
 const safe = (available = true) => ({
@@ -278,6 +278,122 @@ describe('chat', () => {
     await expect(host.chat({ model: 'byo:openai:gpt-9', messages })).rejects.toMatchObject({ code: 'ENOMODEL', status: 404 });
     fetch.mockImplementationOnce(async () => { throw Object.assign(new Error('timed out'), { name: 'TimeoutError' }); });
     await expect(host.chat({ model: 'byo:openai:gpt-5', messages })).rejects.toMatchObject({ code: 'ETIMEDOUT' });
+  });
+});
+
+describe('web search', () => {
+  async function searchWith(provider, model, responder) {
+    const { fetch, host } = hostWith((url) => json(200, url.endsWith('/chat/completions') ? { choices: [] } : { data: [{ id: 'x' }], models: [] }));
+    await host.setKey(provider, provider === 'google' ? 'AIzaabcdefgh12345' : 'sk-abcdefgh12345');
+    fetch.mockClear();
+    fetch.mockImplementation(async (url, init) => responder(url, JSON.parse(init.body)));
+    const out = await host.chat({ model: 'byo:' + provider + ':' + model, web_search: true, tools: [], messages: [{ role: 'system', content: 'Be brief.' }, { role: 'user', content: 'Who won?' }] });
+    return { out, calls: fetch.mock.calls.map(([url, init]) => ({ url, sent: JSON.parse(init.body) })) };
+  }
+  const today = new Date().toISOString().slice(0, 10);
+
+  it('has Claude search with its own tool, capped, and keeps only the answer after the search', async () => {
+    const { out, calls } = await searchWith('anthropic', 'claude-x', () => json(200, {
+      model: 'claude-x', stop_reason: 'end_turn', usage: { input_tokens: 9, output_tokens: 4, server_tool_use: { web_search_requests: 1 } },
+      content: [{ type: 'text', text: 'Let me look.' }, { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'q' } },
+        { type: 'web_search_tool_result', tool_use_id: 's1', content: [{ type: 'web_search_result', url: 'https://a.test/', title: 'A' }] },
+        { type: 'text', text: 'The Bills ', citations: [{ type: 'web_search_result_location', url: 'https://b.test/x', title: 'B' }] }, { type: 'text', text: 'won.' }],
+    }));
+    expect(calls[0].sent.tools).toEqual([{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }]);
+    expect(calls[0].sent.system).toContain('Today is ' + today);
+    expect(out.content).toEqual([{ type: 'text', text: 'The Bills won.' }]);
+    expect(out.citations).toEqual([{ url: 'https://b.test/x', title: 'B' }]);
+  });
+
+  it('carries a paused Claude turn on with only the searches the reply has left', async () => {
+    let n = 0;
+    const { out, calls } = await searchWith('anthropic', 'claude-x', () => json(200, n++ === 0
+      ? { stop_reason: 'pause_turn', usage: { server_tool_use: { web_search_requests: 2 } }, content: [{ type: 'server_tool_use', id: 's1', name: 'web_search', input: {} }] }
+      : { stop_reason: 'end_turn', usage: {}, content: [{ type: 'text', text: 'Done.' }] }));
+    expect(calls).toHaveLength(2);
+    expect(calls[1].sent.tools[0].max_uses).toBe(1);
+    expect(calls[1].sent.messages.at(-1)).toEqual({ role: 'assistant', content: [{ type: 'server_tool_use', id: 's1', name: 'web_search', input: {} }] });
+    expect(out.content[0].text).toBe('Done.');
+  });
+
+  it('has Gemini search with Google, passing on its sources and Search suggestions', async () => {
+    const { out, calls } = await searchWith('google', 'gemini-x', () => json(200, { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'Bills.' }] },
+      groundingMetadata: { groundingChunks: [{ web: { uri: 'https://g.test/r', title: 'g.test' } }], searchEntryPoint: { renderedContent: '<div>chips</div>' } } }] }));
+    expect(calls[0].sent.tools).toEqual([{ google_search: {} }]);
+    expect(out.citations).toEqual([{ url: 'https://g.test/r', title: 'g.test' }]);
+    expect(out.search_suggestions).toBe('<div>chips</div>');
+  });
+
+  it('has OpenAI and xAI search through their Responses API', async () => {
+    for (const provider of ['openai', 'xai']) {
+      const { out, calls } = await searchWith(provider, 'm-1', () => json(200, { status: 'completed', usage: { input_tokens: 3, output_tokens: 2 }, output: [
+        { type: 'web_search_call', id: 'w1' },
+        { type: 'message', content: [{ type: 'output_text', text: 'Bills.', annotations: [{ type: 'url_citation', url: 'https://o.test/', title: 'O' }, { type: 'url_citation', url: 'javascript:x' }] }] },
+      ] }));
+      expect(calls[0].url).toMatch(/\/responses$/);
+      expect(calls[0].sent.tools).toEqual([{ type: 'web_search' }]);
+      expect(calls[0].sent.input[0].role).toBe('system');
+      expect(calls[0].sent.input[0].content).toContain('Today is ' + today);
+      expect(out.content).toEqual([{ type: 'text', text: 'Bills.' }]);
+      expect(out.citations).toEqual([{ url: 'https://o.test/', title: 'O' }]);
+    }
+  });
+
+  it('has GPT-OSS on Groq and DeepSeek search with their own tools', async () => {
+    const groq = await searchWith('groq', 'openai/gpt-oss-120b', () => json(200, { choices: [{ finish_reason: 'stop', message: { content: 'Bills【1†L1】 won.', executed_tools: [{ search_results: { results: [{ url: 'https://q.test/', title: 'Q' }] } }] } }] }));
+    expect(groq.calls[0].sent.tools).toEqual([{ type: 'browser_search' }]);
+    expect(groq.calls[0].sent.reasoning_effort).toBe('low');
+    expect(groq.out.content[0].text).toBe('Bills won.');
+    expect(groq.out.citations).toEqual([{ url: 'https://q.test/', title: 'Q' }]);
+    const ds = await searchWith('deepseek', 'deepseek-flash', () => json(200, { choices: [{ finish_reason: 'stop', message: { content: 'Bills.', annotations: [{ type: 'url_citation', url_citation: { url: 'https://d.test/', title: 'D' } }] } }] }));
+    expect(ds.calls[0].sent.tools).toEqual([{ type: 'deepseek_web_search' }]);
+    expect(ds.out.citations).toEqual([{ url: 'https://d.test/', title: 'D' }]);
+  });
+
+  it('answers without search, and says so, for a model that can\'t search', async () => {
+    const { out, calls } = await searchWith('moonshot', 'kimi-x', () => json(200, { choices: [{ finish_reason: 'stop', message: { content: 'From memory.' } }] }));
+    expect(calls[0].sent.tools).toBeUndefined();
+    expect(out.web_search).toEqual({ note: 'unsupported' });
+    expect(out.content[0].text).toBe('From memory.');
+  });
+
+  it('answers once without search when the provider refuses the search, but not when it refuses the key', async () => {
+    const { out, calls } = await searchWith('openai', 'm-1', (url) => url.endsWith('/responses')
+      ? json(400, { error: { message: 'web_search not supported' } })
+      : json(200, { choices: [{ finish_reason: 'stop', message: { content: 'Plain.' } }] }));
+    expect(calls.map(c => c.url.split('/').pop())).toEqual(['responses', 'completions']);
+    expect(out.web_search).toEqual({ note: 'failed' });
+    expect(out.content[0].text).toBe('Plain.');
+    await expect(searchWith('openai', 'm-1', () => json(401, { error: { message: 'bad key' } }))).rejects.toMatchObject({ code: 'EKEY' });
+  });
+
+  it('agrees with the page on which own-key models search (OwnKeys.canSearch)', () => {
+    const OwnKeys = require('../../app/js/lib/own-keys.js');
+    const cases = [['anthropic', 'claude-x'], ['google', 'gemini-x'], ['openai', 'gpt-4o'], ['xai', 'grok-4.7'], ['deepseek', 'deepseek-flash'],
+      ['groq', 'openai/gpt-oss-120b'], ['groq', 'llama-4-scout'], ['moonshot', 'kimi-x'], ['nvidia', 'nemotron']];
+    for (const [provider, model] of cases) expect(OwnKeys.canSearch('byo:' + provider + ':' + model)).toBe(!!searchKind(provider, model));
+  });
+
+  it('sends an older OpenAI model the output limit it takes, and a reply with tools no search', async () => {
+    const { calls } = await searchWith('openai', 'gpt-4-0613', () => json(200, { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: 'ok' }] }] }));
+    expect(calls[0].sent.max_output_tokens).toBe(4096);
+    const { fetch, host } = hostWith(() => json(200, { data: [{ id: 'x' }] }));
+    await host.setKey('openai', 'sk-abcdefgh12345');
+    fetch.mockImplementation(async () => json(200, { choices: [{ finish_reason: 'stop', message: { content: 'Plain.' } }] }));
+    const out = await host.chat({ model: 'byo:openai:gpt-6', web_search: true, tools, messages });
+    expect(fetch.mock.calls.at(-1)[0]).toMatch(/chat\/completions$/);
+    expect(out.web_search).toBeUndefined();
+  });
+
+  it('doesn\'t answer again without search after an outage', async () => {
+    await expect(searchWith('openai', 'm-1', () => json(503, { error: { message: 'down' } }))).rejects.toMatchObject({ code: 'EPROVIDER', status: 503 });
+  });
+
+  it('treats a search reply with no answer as a failed search', async () => {
+    const { out } = await searchWith('xai', 'm-1', (url) => url.endsWith('/responses')
+      ? json(200, { status: 'incomplete', output: [{ type: 'reasoning' }] })
+      : json(200, { choices: [{ finish_reason: 'stop', message: { content: 'Plain.' } }] }));
+    expect(out.web_search).toEqual({ note: 'failed' });
   });
 });
 

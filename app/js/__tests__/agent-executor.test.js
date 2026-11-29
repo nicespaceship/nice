@@ -517,6 +517,17 @@ describe('AgentExecutor', () => {
       expect(r.search).toEqual({ citations: [], note: 'unsupported' });
     });
 
+    it('asks the desktop host to search for a model on the user\'s own key', async () => {
+      const chat = vi.fn(async () => ({ content: [{ type: 'text', text: 'Bills.' }], stop_reason: 'end_turn', citations: [{ url: 'https://o.test/', title: 'O' }] }));
+      window.NiceDesktop = { llm: { chat } };
+      try {
+        const controller = AgentExecutor.converse({ id: null, name: 'NICE', config: { llm_engine: 'byo:openai:gpt-6' } }, { tools: [], maxSteps: 1, webSearch: true });
+        const r = await controller.send('Who won?');
+        expect(chat.mock.calls[0][0].web_search).toBe(true);
+        expect(r.search.citations).toEqual([{ url: 'https://o.test/', title: 'O' }]);
+      } finally { delete window.NiceDesktop; }
+    });
+
     it('sends no search switch without webSearch', async () => {
       _scriptedResponses.push({ content: 'Hi.', stop_reason: 'end_turn' });
       const controller = AgentExecutor.converse({ id: null, name: 'NICE', config: {} }, { tools: [], maxSteps: 1 });
