@@ -31,11 +31,6 @@ const CodeView = (() => {
   const MODEL_KEY = Utils.KEYS.codeModel;
   const TABS = ['files', 'terminal', 'browser'];
   const TERM_MAX_CHARS = 200000;
-  // The browser is drawn by the desktop app above the whole page, so it is
-  // hidden while anything could be under it: a modal dialog that shows (any
-  // aria-modal), the command palette, a toast, or anything else that sits
-  // over the viewport where the browser goes (checked at a few points).
-  const COVERS = '.modal-overlay.open, .auth-modal-overlay.open, .upgrade-modal-overlay.open, .cmd-palette.open, #notify-container > *';
   const SEND_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
   const STOP_ICON = '<span class="code-stop-square" aria-hidden="true"></span>';
   const STOPPING_TEXT = 'Stopping. Code drops the reply when it arrives, and then you can send a new message.';
@@ -100,12 +95,8 @@ const CodeView = (() => {
   let _termHistory = [];
   let _termHistoryAt = -1;
 
-  // Browser tab: the browser's last state, and where it was last placed
-  // (a bounds key, or '' while hidden), so placement is sent only on change.
-  let _bState = null;
-  let _offBrowserState = null;
-  let _placed = '';
-  let _placeFrame = 0;
+  // Browser tab: the shared browser (BrowserPanel) while the tab shows.
+  let _webPane = null;
 
   const _host = () => (typeof window !== 'undefined' && window.NiceDesktop && window.NiceDesktop.code) || null;
   const _llm = () => (typeof window !== 'undefined' && window.NiceDesktop && window.NiceDesktop.llm) || null;
@@ -136,8 +127,6 @@ const CodeView = (() => {
     if (!host) { _renderWebNotice(el); return; }
 
     if (!_offRunData) _offRunData = host.onRunData(_onRunData);
-    const br = _browser();
-    if (br && !_offBrowserState) _offBrowserState = br.onState(_onBrowserState);
     let ws = null;
     try { ws = await host.workspace(); } catch { ws = null; }
     if (_el !== el) return;
@@ -272,7 +261,6 @@ const CodeView = (() => {
     // Adding it again is a no-op: the same listener is registered once.
     document.addEventListener(_ownKeysEvent(), _onOwnKeys);
     if (typeof OwnKeys !== 'undefined') OwnKeys.load();
-    _startPlacing();
   }
 
   function _bind(el) {
@@ -736,6 +724,7 @@ const CodeView = (() => {
   function _renderPanel() {
     if (!_el) return;
     const tab = _panelState().tab;
+    if (_webPane) { _webPane.unmount(); _webPane = null; }
     if (tab === 'terminal') _renderTerminal(); else if (tab === 'browser') _renderBrowser(); else _renderFiles();
   }
 
@@ -751,124 +740,13 @@ const CodeView = (() => {
 
   function _renderBrowser() {
     const body = _el && _el.querySelector('#code-panel-body');
-    const br = _browser();
-    if (!body || !br) return;
-    body.innerHTML = `
-      <div class="code-browser">
-        <form class="code-browser-bar" id="code-browser-form">
-          <button type="button" class="code-icon-btn" data-nav="back" aria-label="Back" title="Back"><svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><use href="#icon-arrow-left"/></svg></button>
-          <button type="button" class="code-icon-btn code-browser-fwd" data-nav="forward" aria-label="Forward" title="Forward"><svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><use href="#icon-arrow-left"/></svg></button>
-          <button type="button" class="code-icon-btn" data-nav="reload" aria-label="Reload" title="Reload"><svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><use href="#icon-refresh"/></svg></button>
-          <input id="code-browser-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" aria-label="Address" placeholder="Type an address">
-        </form>
-        <div class="code-browser-view" id="code-browser-view"><p class="code-browser-empty" id="code-browser-empty"></p></div>
-      </div>`;
-    const input = body.querySelector('#code-browser-url');
-    // The address follows the page until the user types in it.
-    input.addEventListener('input', () => { input.dataset.edited = '1'; });
-    body.querySelector('#code-browser-form').addEventListener('submit', (e) => { e.preventDefault(); delete input.dataset.edited; _browserOpen(input.value); });
-    body.querySelectorAll('[data-nav]').forEach(b => b.addEventListener('click', () => {
-      if (b.getAttribute('aria-disabled') === 'true') return;
-      const act = b.dataset.nav === 'reload' && _bState && _bState.loading ? 'stop' : b.dataset.nav;
-      Promise.resolve(br[act]()).then(_onBrowserState).catch(() => {});
-    }));
-    input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); delete input.dataset.edited; input.value = (_bState && _bState.url) || ''; input.select(); } });
-    _paintBrowser(true);
-    Promise.resolve(br.state()).then(st => { if (st) _onBrowserState(st); }).catch(() => {});
-    if (!_bState || !_bState.url) input.focus();
-  }
-
-  async function _browserOpen(raw) {
-    const br = _browser();
-    const text = String(raw || '').trim();
-    if (!br || !text) return;
-    try { _onBrowserState(await br.open(text)); }
-    catch (e) { _onBrowserState({ ...(_bState || {}), error: (e && e.message) || String(e) }); }
-  }
-
-  function _onBrowserState(st) {
-    if (!st) return;
-    _bState = st;
-    _paintBrowser(false);
-  }
-
-  function _paintBrowser(fresh) {
-    const box = _el && _el.querySelector('.code-browser');
-    if (!box) return;
-    const st = _bState || {};
-    const input = box.querySelector('#code-browser-url');
-    if (input && (fresh || !input.dataset.edited)) input.value = st.url || '';
-    const nav = (n, on) => { const b = box.querySelector(`[data-nav="${n}"]`); if (b) b.setAttribute('aria-disabled', on ? 'false' : 'true'); };
-    nav('back', !!st.canGoBack);
-    nav('forward', !!st.canGoForward);
-    const reload = box.querySelector('[data-nav="reload"]');
-    if (reload) {
-      reload.setAttribute('aria-label', st.loading ? 'Stop loading' : 'Reload');
-      reload.title = st.loading ? 'Stop loading' : 'Reload';
-      reload.setAttribute('aria-disabled', st.url ? 'false' : 'true');
-    }
-    const empty = box.querySelector('#code-browser-empty');
-    if (empty) empty.textContent = st.url ? '' : (st.error ? 'That page did not open: ' + st.error : 'Nothing is open. Type an address above, or ask Code to open a page.');
-  }
-
-  // Where the browser should be drawn now: over the Browser tab's viewport
-  // while it shows a page and nothing covers it, else nowhere. Checked every
-  // frame while the Code view is up, since the panel can move without
-  // resizing (the sidebar opening, a banner) and dialogs can open over it.
-  function _browserTarget() {
-    if (!_el || !_bState || !_bState.url) return null;
-    const s = _panelState();
-    if (!s.open || s.tab !== 'browser') return null;
-    const vp = _el.querySelector('#code-browser-view');
-    if (!vp || !vp.isConnected) return null;
-    if (document.querySelector(COVERS)) return null;
-    for (const m of document.querySelectorAll('[aria-modal="true"]')) if (m.getClientRects().length) return null;
-    // Only the part of the viewport inside the window and the panel.
-    const v = vp.getBoundingClientRect();
-    const panel = vp.closest('.code-panel');
-    const p = panel ? panel.getBoundingClientRect() : { left: 0, top: 0, right: Infinity, bottom: Infinity };
-    const left = Math.max(v.left, p.left, 0), top = Math.max(v.top, p.top, 0);
-    const right = Math.min(v.left + v.width, p.right, window.innerWidth || Infinity);
-    const bottom = Math.min(v.top + v.height, p.bottom, window.innerHeight || Infinity);
-    if (right - left < 2 || bottom - top < 2) return null;
-    if (typeof document.elementFromPoint === 'function') {
-      const xs = [left + 4, (left + right) / 2, right - 4], ys = [top + 4, (top + bottom) / 2, bottom - 4];
-      for (const x of xs) for (const y of ys) {
-        const hit = document.elementFromPoint(x, y);
-        if (hit && !vp.contains(hit)) return null;
-      }
-    }
-    return { x: left, y: top, width: right - left, height: bottom - top };
-  }
-
-  function _placeBrowser() {
-    const br = _browser();
-    if (!br) return;
-    const t = _browserTarget();
-    const key = t ? [t.x, t.y, t.width, t.height].map(Math.round).join(',') : '';
-    if (key === _placed) return;
-    // Nothing to hide before the browser was first used.
-    if (!key && !_bState) return;
-    _placed = key;
-    Promise.resolve(br.place(t)).catch(() => {});
-  }
-
-  function _startPlacing() {
-    if (_placeFrame || !_browser() || typeof requestAnimationFrame !== 'function') return;
-    const tick = () => {
-      _placeFrame = 0;
-      if (!_el) return;
-      _placeBrowser();
-      _placeFrame = requestAnimationFrame(tick);
-    };
-    _placeFrame = requestAnimationFrame(tick);
-  }
-
-  function _stopPlacing() {
-    if (_placeFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(_placeFrame);
-    _placeFrame = 0;
-    const br = _browser();
-    if (br && _placed) { _placed = ''; Promise.resolve(br.place(null)).catch(() => {}); }
+    if (!body || !_browser()) return;
+    _webPane = BrowserPanel.mount(body, {
+      prefix: 'code-browser',
+      emptyText: 'Nothing is open. Type an address above, or ask Code to open a page.',
+      clip: '.code-panel',
+      isShown: () => { const s = _panelState(); return !!_el && s.open && s.tab === 'browser'; },
+    });
   }
 
   // Files
@@ -1156,18 +1034,16 @@ const CodeView = (() => {
   function destroy() {
     // The conversation and the terminal keep running while the user is on
     // another page; only the DOM goes, and the browser is hidden.
-    _stopPlacing();
+    if (_webPane) { _webPane.unmount(); _webPane = null; }
     if (typeof OwnKeys !== 'undefined') OwnKeys.closeKeys();
     document.removeEventListener(_ownKeysEvent(), _onOwnKeys);
     _el = null;
   }
 
   function _resetAll() {
-    _stopPlacing();
+    if (_webPane) { _webPane.unmount(); _webPane = null; }
+    if (typeof BrowserPanel !== 'undefined') BrowserPanel._reset();
     _resetForFolder(null);
-    _bState = null;
-    _placed = '';
-    if (_offBrowserState) { _offBrowserState(); _offBrowserState = null; }
     if (typeof OwnKeys !== 'undefined') OwnKeys.closeKeys();
     document.removeEventListener(_ownKeysEvent(), _onOwnKeys);
     _el = null;

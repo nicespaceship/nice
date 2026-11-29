@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import { installViewMocks, loadModule, mountView } from './helpers/view-harness.js';
 
 const mocks = installViewMocks();
+loadModule('lib/browser-panel.js');
 loadModule('views/code.js');
 
 const tick = () => new Promise(r => setTimeout(r, 0));
