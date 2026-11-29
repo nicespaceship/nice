@@ -58,7 +58,7 @@ const BrowserTools = (() => {
     return data;
   }
 
-  /* ── Web search (Brave, through browser-proxy) ── */
+  /* ── Web search (a model's own, through nice-ai) ── */
   // { query, results: [{ title, url, description }] }. Needs a sign-in.
   /* Web search for agents, by a model's own search tool through nice-ai
      (NICE runs no search service): the model searches, sums up what it found
