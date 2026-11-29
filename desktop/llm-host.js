@@ -122,7 +122,7 @@ class KeyStore {
   }
 
   set(provider, key) {
-    if (!this._available()) fail('ENOSTORE', 'This computer has no secure key store available, so NICE will not save the key.');
+    if (!this._available()) fail('ENOSTORE', 'This computer has no secure key store available, so La Forge will not save the key.');
     const data = this._load();
     data[provider] = this.safe.encryptString(key).toString('base64');
     this._save(data);
@@ -480,7 +480,7 @@ function createLlmHost({ file, safeStorage, fetch: fetchFn = globalThis.fetch })
       _provider(providerId);
       const k = typeof key === 'string' ? key.trim() : '';
       if (k.length < 8 || k.length > 1024 || /\s/.test(k)) fail('EINVAL', 'That does not look like an API key.');
-      if (!secureStoreAvailable(safeStorage)) fail('ENOSTORE', 'This computer has no secure key store available, so NICE will not save the key.');
+      if (!secureStoreAvailable(safeStorage)) fail('ENOSTORE', 'This computer has no secure key store available, so La Forge will not save the key.');
       const models = await listModels(fetchFn, providerId, k);
       await _checkKey(fetchFn, providerId, k, models);
       store.set(providerId, k);

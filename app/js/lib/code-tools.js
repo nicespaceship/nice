@@ -38,7 +38,7 @@ const CodeTools = (() => {
 
   async function _call(fn, api) {
     const h = host(api);
-    if (!h) throw new Error(api === 'browser' ? 'The browser is in the NICE desktop app only.' : 'Code runs in the NICE desktop app; there is no folder open here.');
+    if (!h) throw new Error(api === 'browser' ? 'The browser is in the La Forge desktop app only.' : 'Code runs in the La Forge desktop app; there is no folder open here.');
     try { return await fn(h); } catch (e) { _fail(e); }
   }
 

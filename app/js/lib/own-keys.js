@@ -129,7 +129,7 @@ const OwnKeys = (() => {
   /** A nice-ai-shaped request ({ model: 'byo:…', messages, … }) answered by the desktop app. Rejects with { code, message }. */
   function chat(body) {
     const llm = _llm();
-    if (!llm) return Promise.reject({ code: 'ENODESKTOP', message: 'Models on your own key run in the NICE desktop app.' });
+    if (!llm) return Promise.reject({ code: 'ENODESKTOP', message: 'Models on your own key run in the La Forge desktop app.' });
     return llm.chat(body);
   }
 
@@ -149,7 +149,7 @@ const OwnKeys = (() => {
             <button type="button" class="modal-close" id="own-keys-close" aria-label="Close"><svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><use href="#icon-x"/></svg></button>
           </div>
           <div class="modal-body">
-            <p class="own-keys-intro">Use your own key with a model provider instead of a NICE account. NICE keeps each key encrypted on this computer and sends it only to that provider; the provider bills you. Code can use all of a provider's models; pick the ones you want in Space, chat and agents.</p>
+            <p class="own-keys-intro">Use your own key with a model provider instead of a La Forge account. La Forge keeps each key encrypted on this computer and sends it only to that provider; the provider bills you. Code can use all of a provider's models; pick the ones you want in Space, chat and agents.</p>
             <div class="own-keys-list" id="own-keys-list"></div>
           </div>
         </div>

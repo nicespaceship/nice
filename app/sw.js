@@ -70,7 +70,7 @@ const PRECACHE_ASSETS = [
 const OFFLINE_HTML = `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NICE — Offline</title>
+<title>La Forge, offline</title>
 <style>
   body{background:#080808;color:#f0f0f0;font-family:'Inter',sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center}
   .wrap{max-width:420px;padding:40px 24px}
@@ -85,7 +85,7 @@ const OFFLINE_HTML = `<!DOCTYPE html>
 <div class="wrap">
   <div class="icon">📡</div>
   <h1>You're Offline</h1>
-  <p>NICE needs an internet connection for this page. Your cached data is still available — try navigating to a previously visited page.</p>
+  <p>La Forge needs an internet connection for this page. Your cached data is still here, so try a page you've visited before.</p>
   <a href="/app/" class="btn">Go to Dashboard</a>
 </div>
 </body>
@@ -243,9 +243,9 @@ self.addEventListener('periodicsync', e => {
 
 // Push notification support (placeholder for future)
 self.addEventListener('push', e => {
-  const data = e.data ? e.data.json() : { title: 'NICE', body: 'New activity' };
+  const data = e.data ? e.data.json() : { title: 'La Forge', body: 'New activity' };
   e.waitUntil(
-    self.registration.showNotification(data.title || 'NICE', {
+    self.registration.showNotification(data.title || 'La Forge', {
       body: data.body || 'You have new activity.',
       icon: '/app/icons/icon-192.png',
       badge: '/app/icons/icon-192.png',

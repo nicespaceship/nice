@@ -1352,7 +1352,7 @@ const MissionRunner = (() => {
     // such a step too; this says so before anything is saved.
     const ownKeyAgents = willBeActive ? _ownKeyAgentNames(spec.plan) : [];
     if (ownKeyAgents.length) {
-      throw new Error(`Scheduled runs happen on NICE's servers, which can't use your own API keys. Switch ${_listNames(ownKeyAgents)} to a NICE model to schedule this.`);
+      throw new Error(`Scheduled runs happen on La Forge's servers, which can't use your own API keys. Switch ${_listNames(ownKeyAgents)} to a La Forge model to schedule this.`);
     }
     const row = {
       title: spec.title,

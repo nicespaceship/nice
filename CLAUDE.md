@@ -1,11 +1,12 @@
 # NICE™ — Project Guide
 
 ## Branding
-- **NICE** = Neural Intelligence Command Engine (the product)
+- **La Forge** = the app (renamed 2026-11-28; laforgeos.com, "OS" for open source). Its two parts keep their names: **NICE** (the chat, and the assistant: "Ask NICE…") and **Code**. Page titles, sign-in, logos, favicons, app icons, the manifest, the desktop window and product sentences say La Forge. "NICE Auto", the NICE theme names and the billing plan names ("NICE Pro", the add-ons, which must match Stripe's product names) still say NICE. The mark is the forged cube (`assets/laforge/`, `#icon-laforge` in `app/index.html`); the wordmark is Geist SemiBold. Never reference Star Trek in public copy: "La Forge" is French for "the forge". Identifiers, routes, localStorage keys, the `NICE` global and the desktop `productName` (it names the data folder that holds saved keys) keep "nice".
+- **NICE** = the chat part of La Forge (it was the product's name until 2026-11-28; it stood for Neural Intelligence Command Engine)
 - **NICE SPACESHIP** = the company (all caps)
 - Product domain: `nicespaceship.ai`
 - Company domain: `nicespaceship.com`
-- Logos: NICE uses the N tile, a rounded tile with Figtree Bold's N cut through it, beside "NICE" in Figtree Bold (`assets/nice-mark*.svg`, `#icon-nice` in `app/index.html`, `--font-brand`). NICE SPACESHIP is wordmark-only (Orbitron Black, uppercase, `--tracking-wordmark`) while its new icon is designed; don't pair it with the ring mark. A three-triangle mark was tried 2026-10-01 and dropped. See `BRAND_GUIDELINES.md`.
+- Logos: La Forge uses the forged cube (see below). NICE's old N tile, a rounded tile with Figtree Bold's N cut through it, beside "NICE" in Figtree Bold (`assets/nice-mark*.svg`, `#icon-nice` in `app/index.html`, `--font-brand`), is no longer shown in the app. NICE SPACESHIP is wordmark-only (Orbitron Black, uppercase, `--tracking-wordmark`) while its new icon is designed; don't pair it with the ring mark. A three-triangle mark was tried 2026-10-01 and dropped. See `BRAND_GUIDELINES.md`.
 
 ## Blueprint Copy Standards
 Applies to ALL catalog content — blueprint `name`, `description`, `flavor`, `subtitle`, `caps`, ship `config.ship_system_prompt`, agent `config.system_prompt`, slot `label`, and any other user-facing string sourced from a seed migration.

@@ -89,7 +89,7 @@ function createWindow() {
     height: 800,
     minWidth: 800,
     minHeight: 600,
-    title: 'NICE — Mission Control',
+    title: 'La Forge',
     backgroundColor: '#080808',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -355,7 +355,7 @@ function createTray() {
   tray = new Tray(icon);
 
   const contextMenu = Menu.buildFromTemplate([
-    { label: 'Open NICE', click: () => { if (mainWindow) mainWindow.show(); else createWindow(); } },
+    { label: 'Open La Forge', click: () => { if (mainWindow) mainWindow.show(); else createWindow(); } },
     { type: 'separator' },
     { label: 'Status: Online', enabled: false },
     { type: 'separator' },
@@ -363,10 +363,10 @@ function createTray() {
     { label: 'Missions', click: () => navigateTo('#/missions') },
     { label: 'Workflows', click: () => navigateTo('#/workflows') },
     { type: 'separator' },
-    { label: 'Quit NICE', click: () => app.quit() },
+    { label: 'Quit La Forge', click: () => app.quit() },
   ]);
 
-  tray.setToolTip('NICE — Mission Control');
+  tray.setToolTip('La Forge');
   tray.setContextMenu(contextMenu);
 
   tray.on('click', () => {

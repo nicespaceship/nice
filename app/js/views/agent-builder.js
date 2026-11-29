@@ -1162,7 +1162,7 @@ const AgentBuilderView = (() => {
      that key: saving the form never swaps the agent's model quietly. */
   const _ownModelHint = () => {
     const missions = typeof Terminology !== 'undefined' ? Terminology.label('mission', { plural: true, lowercase: true }) : 'missions';
-    return `Runs on your own key in the NICE desktop app. Scheduled ${Utils.esc(missions)} run on NICE's servers, which can't use your key.`;
+    return `Runs on your own key in the La Forge desktop app. Scheduled ${Utils.esc(missions)} run on La Forge's servers, which can't use your key.`;
   };
   const _isOwnKey = (id) => typeof id === 'string' && id.startsWith('byo:');
 

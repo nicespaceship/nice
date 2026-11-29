@@ -94,7 +94,7 @@
       label: 'AI Models',
       icon: 'cpu',
       marketingIcon: 'fa-microchip',
-      description: 'NICE is your AI provider — toggle models on or off, never deal with API keys.',
+      description: 'La Forge is your AI provider: turn models on or off, with no API keys to manage.',
     },
     {
       id: 'tokens',
@@ -123,7 +123,7 @@
 
     get 'getting-started'() { return `
       <h1>Getting Started</h1>
-      <p class="docs-lead">${_say('Welcome to NICE, the Neural Intelligence Command Engine. Build, activate, and manage teams of AI agents from a single dashboard.', 'Welcome to NICE — the Neural Intelligence Command Engine. Build, deploy, and manage AI agent fleets from a single dashboard.')}</p>
+      <p class="docs-lead">${_say('Welcome to La Forge, the open-source app where AI models work together. Chat with many models in NICE, build with them in Code, and run teams of AI agents from one place.', 'Welcome to La Forge. Build, deploy, and manage AI agent fleets from a single dashboard.')}</p>
 
       <h2>Quick Start</h2>
       <ol>
@@ -301,7 +301,7 @@
 
       <h3>Workspace &amp; communications</h3>
       <ul>
-        <li><strong>Google Workspace</strong> — Gmail (search, read, send, draft, labels), Calendar (read, create, update, delete events), Drive (search, read, create, upload — files created or opened by NICE)</li>
+        <li><strong>Google Workspace</strong> — Gmail (search, read, send, draft, labels), Calendar (read, create, update, delete events), Drive (search, read, create, upload — files created or opened by La Forge)</li>
         <li><strong>Microsoft 365</strong> — Outlook Mail, Outlook Calendar, Contacts, OneDrive</li>
         <li><strong>Slack</strong> — messages, channels, threads, canvases, users (read-only)</li>
       </ul>
@@ -331,7 +331,7 @@
         <li><strong>Airtable</strong> — workspaces, bases, tables, records, comments (read-only)</li>
         <li><strong>Miro</strong> — boards, items, connectors, tags, search (read-only)</li>
         <li><strong>Zapier</strong> — discover and run any of 9,000+ Zapier-connected apps (actions you enable surface as tools)</li>
-        <li><strong>Replicate</strong> — search and run thousands of open-source models (Flux, Stable Diffusion, Kling, Luma, Bark) — billed to <em>your</em> Replicate account, not NICE</li>
+        <li><strong>Replicate</strong> — search and run thousands of open-source models (Flux, Stable Diffusion, Kling, Luma, Bark) — billed to <em>your</em> Replicate account, not La Forge</li>
       </ul>
 
       <h2>Coming soon</h2>
@@ -348,7 +348,7 @@
        attribute `data-models-table` is what docs.js targets. */
     get 'models'() { return `
       <h1>AI Models</h1>
-      <p class="docs-lead">NICE is your AI provider, so you never need API keys. Turn models on or off under <strong>Security → Models</strong>, and agents use whichever you enable.</p>
+      <p class="docs-lead">La Forge is your AI provider, so you never need API keys. Turn models on or off under <strong>Security → Models</strong>, and agents use whichever you enable.</p>
 
       <h2>Available Models</h2>
       <table data-models-table>
@@ -374,7 +374,7 @@
         <li><strong>Default:</strong> Gemini 3.5 Flash-Lite (free for everyone)</li>
         <li><strong>Per-agent:</strong> Set a preferred model in the Agent Builder</li>
         <li><strong>NICE Auto:</strong> Routes each chat message to the best enabled model. Your active stack's routing wins when you run one; otherwise code goes to a coding model, long documents to a long-context model, and casual chat stays on free Gemini Flash</li>
-        <li><strong>Model Intel:</strong> Over time, NICE learns which models perform best for each agent and optimizes automatically</li>
+        <li><strong>Model Intel:</strong> Over time, La Forge learns which models perform best for each agent and optimizes automatically</li>
       </ul>
 
       <h2>Paid Models</h2>
