@@ -1203,7 +1203,7 @@ describe('Models on the user\'s own keys', () => {
     } finally { SB.client.auth.getSession = getSession; }
     const reply = PromptPanel.messages().find(m => m.role === 'assistant');
     expect(reply).toMatchObject({ modelId: OWN, error: true });
-    expect(reply.text).toMatch(/^Sign in to NICE to use your own keys here/);
+    expect(reply.text).toMatch(/^Sign in to La Forge to use your own keys here/);
     expect(window.NiceDesktop.llm.chat).not.toHaveBeenCalled();
   });
 

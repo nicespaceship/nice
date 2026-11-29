@@ -367,7 +367,7 @@ const CodeView = (() => {
     try { saved = localStorage.getItem(MODEL_KEY); } catch {}
     const pick = hosted.some(m => m.id === saved) || own.includes(saved) ? saved : hosted[0].id;
     const opt = (id, label) => `<option value="${_attr(id)}"${id === pick ? ' selected' : ''}>${_esc(label)}</option>`;
-    return `<optgroup label="NICE">${hosted.map(m => opt(m.id, m.label || m.id)).join('')}</optgroup>`
+    return `<optgroup label="La Forge">${hosted.map(m => opt(m.id, m.label || m.id)).join('')}</optgroup>`
       + groups.map(([p, g]) => g.models.length
         ? `<optgroup label="${_attr(g.label + ' (your key)')}">${g.models.map(m => opt(OwnKeys.idFor(p, m.id), m.label)).join('')}</optgroup>`
         : '').join('');

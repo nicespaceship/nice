@@ -123,7 +123,7 @@
 
     get 'getting-started'() { return `
       <h1>Getting Started</h1>
-      <p class="docs-lead">${_say('Welcome to La Forge, the open-source app where AI models work together. Chat with many models in NICE, build with them in Code, and run teams of AI agents from one place.', 'Welcome to La Forge, the open-source app where AI models work together. Chat with many models in NICE, build with them in Code, and run AI agent fleets from one place.')}</p>
+      <p class="docs-lead">${_say('Welcome to La Forge, the open-source app where AI models work together. Chat with many models in NICE, build with them in Code, and run teams of AI agents from one place.', 'Welcome to La Forge. Build, deploy, and manage AI agent fleets from a single dashboard.')}</p>
 
       <h2>Quick Start</h2>
       <ol>
@@ -301,7 +301,7 @@
 
       <h3>Workspace &amp; communications</h3>
       <ul>
-        <li><strong>Google Workspace</strong> — Gmail (search, read, send, draft, labels), Calendar (read, create, update, delete events), Drive (search, read, create, upload — files created or opened by NICE)</li>
+        <li><strong>Google Workspace</strong> — Gmail (search, read, send, draft, labels), Calendar (read, create, update, delete events), Drive (search, read, create, upload — files created or opened by La Forge)</li>
         <li><strong>Microsoft 365</strong> — Outlook Mail, Outlook Calendar, Contacts, OneDrive</li>
         <li><strong>Slack</strong> — messages, channels, threads, canvases, users (read-only)</li>
       </ul>
@@ -331,7 +331,7 @@
         <li><strong>Airtable</strong> — workspaces, bases, tables, records, comments (read-only)</li>
         <li><strong>Miro</strong> — boards, items, connectors, tags, search (read-only)</li>
         <li><strong>Zapier</strong> — discover and run any of 9,000+ Zapier-connected apps (actions you enable surface as tools)</li>
-        <li><strong>Replicate</strong> — search and run thousands of open-source models (Flux, Stable Diffusion, Kling, Luma, Bark) — billed to <em>your</em> Replicate account, not NICE</li>
+        <li><strong>Replicate</strong> — search and run thousands of open-source models (Flux, Stable Diffusion, Kling, Luma, Bark) — billed to <em>your</em> Replicate account, not La Forge</li>
       </ul>
 
       <h2>Coming soon</h2>

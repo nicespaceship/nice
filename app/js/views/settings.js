@@ -255,8 +255,8 @@ const SettingsView = (() => {
           <h3 class="settings-section-title">Privacy & Data</h3>
           <div class="settings-row">
             <div class="settings-row-info">
-              <span class="settings-row-name">Help improve NICE</span>
-              <span class="settings-row-desc">Let NICE learn from your missions to build faster, cheaper models. Off by default. Turn off anytime.</span>
+              <span class="settings-row-name">Help improve La Forge</span>
+              <span class="settings-row-desc">Let La Forge learn from your missions to build faster, cheaper models. Off by default. Turn off anytime.</span>
             </div>
             <label class="settings-switch">
               <input type="checkbox" id="set-training-consent" />
@@ -271,14 +271,14 @@ const SettingsView = (() => {
           <div class="settings-row">
             <div class="settings-row-info">
               <span class="settings-row-name">Export Data</span>
-              <span class="settings-row-desc">Download all NICE settings, agents, and missions as JSON.</span>
+              <span class="settings-row-desc">Download all La Forge settings, agents, and missions as JSON.</span>
             </div>
             <button class="btn btn-sm" id="btn-export-data">Export</button>
           </div>
           <div class="settings-row">
             <div class="settings-row-info">
               <span class="settings-row-name">Import Data</span>
-              <span class="settings-row-desc">Restore NICE data from a previously exported JSON file.</span>
+              <span class="settings-row-desc">Restore La Forge data from a previously exported JSON file.</span>
             </div>
             <label class="btn btn-sm" for="btn-import-file" style="cursor:pointer">Import</label>
             <input type="file" id="btn-import-file" accept=".json" style="display:none" />
@@ -481,8 +481,8 @@ const SettingsView = (() => {
         if (!ok) throw new Error('consent-write-unavailable');
         if (typeof Notify !== 'undefined') {
           Notify.send({
-            title: on ? 'Thanks for helping improve NICE' : 'Data sharing off',
-            message: on ? 'NICE will learn from your missions.' : 'NICE will no longer learn from your missions.',
+            title: on ? 'Thanks for helping improve La Forge' : 'Data sharing off',
+            message: on ? 'La Forge will learn from your missions.' : 'La Forge will no longer learn from your missions.',
             type: 'system',
           });
         }

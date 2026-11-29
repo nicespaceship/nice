@@ -1155,7 +1155,7 @@ describe('CodeView on your own API keys', () => {
 
   it('lists the models of each provider with a key under NICE\'s', async () => {
     const el = await openWithKeys(fakeLlm({ keys: { anthropic: true } }));
-    expect(options(el)).toEqual([['NICE', ['gemini-2-5-flash']], ['Anthropic (your key)', ['byo:anthropic:claude-x']]]);
+    expect(options(el)).toEqual([['La Forge', ['gemini-2-5-flash']], ['Anthropic (your key)', ['byo:anthropic:claude-x']]]);
   });
 
   it('chats on an own-key model without a NICE account', async () => {
@@ -1215,7 +1215,7 @@ describe('CodeView on your own API keys', () => {
     document.querySelector('[data-remove="anthropic"]').click();
     await flush();
     expect(llm.clearKey).toHaveBeenCalledWith('anthropic');
-    expect(options(el)).toEqual([['NICE', ['gemini-2-5-flash']]]);
+    expect(options(el)).toEqual([['La Forge', ['gemini-2-5-flash']]]);
     expect(document.querySelector('.own-key-row[data-provider="anthropic"] input')).not.toBeNull();
   });
 

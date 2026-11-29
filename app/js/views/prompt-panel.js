@@ -1554,7 +1554,7 @@ const PromptPanel = (() => {
     }
     if (intent.type === 'help') {
       return {
-        text: 'I can help you navigate NICE, manage agents, run missions, and more. Try:\n' +
+        text: 'I can help you navigate La Forge, manage agents, run missions, and more. Try:\n' +
           '• "Take me to Blueprints" — navigate anywhere\n' +
           '• "Write me a tagline" — auto-creates & runs a mission\n' +
           '• "How many agents do I have?" — status queries\n' +
@@ -2216,11 +2216,11 @@ The user's code runs in a browser preview. Generate production-quality code.`;
   let _ownPrompt = new Map();   // provider → { key, promise }
 
   async function _ownKeySystem(provider) {
-    if (typeof SB === 'undefined' || !SB.client) throw new Error('Sign in to NICE to use your own keys here: NICE gives the reply your theme\'s voice.');
+    if (typeof SB === 'undefined' || !SB.client) throw new Error('Sign in to La Forge to use your own keys here: La Forge gives the reply your theme\'s voice.');
     const supabaseUrl = SB.client.supabaseUrl || SB.client._supabaseUrl || '';
     let token = '';
     try { token = (await SB.client.auth.getSession())?.data?.session?.access_token || ''; } catch { /* signed out */ }
-    if (!supabaseUrl || !token) throw new Error('Sign in to NICE to use your own keys here: NICE gives the reply your theme\'s voice.');
+    if (!supabaseUrl || !token) throw new Error('Sign in to La Forge to use your own keys here: La Forge gives the reply your theme\'s voice.');
     const req = {
       prompt_only: true,
       provider: _OWN_PROMPT_PROVIDER[provider] || 'openai',
