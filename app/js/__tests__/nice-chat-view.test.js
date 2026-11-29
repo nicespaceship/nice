@@ -408,8 +408,11 @@ describe('NiceChatView', () => {
 describe('NiceChatView web search', () => {
   beforeEach(() => {
     globalThis.ChatBrowse = {
-      IDS: ['chat-web-search', 'chat-web-read'], EVENT: 'nice:chat-browse',
+      IDS: ['chat-web-search', 'chat-web-read'],
       register: () => true,
+      allow: vi.fn(),
+      addressesIn: (t) => (String(t).match(/https?:\/\/\S+/g) || []),
+      page: (url) => url === 'https://example.com/a' ? { url, title: 'Example <i>page</i>', text: 'Para one\n\nPara <b>two</b>' } : null,
       describe: (action, input) => action === 'web_search'
         ? { kind: 'search', title: 'Searched the web for “' + input.query + '”' }
         : { kind: 'read', title: 'Read example.com', url: input.url },
@@ -471,5 +474,44 @@ describe('NiceChatView web search', () => {
     expect(el.querySelector('.nc-reader-empty')).not.toBeNull();
     el.querySelector('[data-act="side-close"]').click();
     expect(el.querySelector('.nc-side')).toBeNull();
+  });
+
+  it('lets the reply read the addresses in the user\'s messages', async () => {
+    mount('/');
+    el.querySelector('#nc-browse').click();
+    type('Summarize https://example.com/a');
+    send();
+    await flush();
+    expect(ChatBrowse.allow).toHaveBeenCalledWith(['https://example.com/a']);
+  });
+
+  it('shows the page a reply read, as escaped text, beside the chat', async () => {
+    mount('/');
+    el.querySelector('#nc-browse').click();
+    release = 'hold';
+    type('Read it');
+    send();
+    await flush();
+    calls[0].opts.onStep({ action: 'read_page', actionInput: { url: 'https://example.com/a' } });
+    await flush();
+    expect(el.querySelector('.nc-reader-title').textContent).toBe('Example <i>page</i>');
+    expect(el.querySelector('.nc-reader i')).toBeNull();
+    expect([...el.querySelectorAll('.nc-reader p')].map(p => p.textContent)).toEqual(['Para one', 'Para <b>two</b>']);
+    expect(el.querySelector('.nc-side-act').getAttribute('href')).toBe('https://example.com/a');
+    release();
+    await settle();
+  });
+
+  it('never shows a tool\'s output as the answer when the steps run out', async () => {
+    mount('/');
+    el.querySelector('#nc-browse').click();
+    replies = [{ text: '{"note":"data","text":"page text"}', maxStepsReached: true }];
+    type('Dig deep');
+    send();
+    await settle();
+    const reply = ChatStore.messages(ChatStore.chats()[0].id).find(m => m.role === 'assistant');
+    expect(reply.status).toBe('error');
+    expect(el.querySelector('.nc-msg-assistant').textContent).not.toContain('page text');
+    expect(el.querySelector('[data-act="retry"]')).not.toBeNull();
   });
 });

@@ -160,7 +160,7 @@ const PromptPanel = (() => {
     // tokens so the bare-URL pass below doesn't link the address again.
     const mdLinks = [];
     s = s.replace(/\[([^\]\n]{1,300})\]\((https?:\/\/[^\s)<]+)\)/g, (m, label, url) => {
-      mdLinks.push(`<a href="${url.replace(/"/g, '&quot;').replace(/'/g, '&#39;')}" target="_blank" rel="noopener" class="monitor-link">${label}</a>`);
+      mdLinks.push(`<a href="${url.replace(/"/g, '&quot;').replace(/'/g, '&#39;')}" target="_blank" rel="noopener noreferrer" class="monitor-link">${label}</a>`);
       return '\x00LINK' + (mdLinks.length - 1) + '\x00';
     });
     // URLs → clickable links (after escaping so &amp; etc. are already in place)
