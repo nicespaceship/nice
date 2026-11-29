@@ -168,7 +168,7 @@ const PromptPanel = (() => {
     // model-emitted URL with a " would break out of href and inject a handler.
     // Escape quotes for the attribute; the link text keeps the already-escaped url.
     s = s.replace(/(?<![="'])(https?:\/\/[^\s<)]+)/g, (m, url) =>
-      `<a href="${url.replace(/"/g, '&quot;').replace(/'/g, '&#39;')}" target="_blank" rel="noopener" class="monitor-link">${url}</a>`);
+      `<a href="${url.replace(/"/g, '&quot;').replace(/'/g, '&#39;')}" target="_blank" rel="noopener noreferrer" class="monitor-link">${url}</a>`);
     s = s.replace(/\x00LINK(\d+)\x00/g, (m, i) => mdLinks[+i] || '');
     // Headers: ### text, ## text, # text
     s = s.replace(/^###\s+(.+)$/gm, '<h4 class="monitor-h">$1</h4>');

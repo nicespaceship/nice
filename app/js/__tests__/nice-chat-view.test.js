@@ -411,6 +411,7 @@ describe('NiceChatView web search', () => {
       IDS: ['chat-web-search', 'chat-web-read'],
       register: () => true,
       allow: vi.fn(),
+      forget: vi.fn(),
       addressesIn: (t) => (String(t).match(/https?:\/\/\S+/g) || []),
       page: (url) => url === 'https://example.com/a' ? { url, title: 'Example <i>page</i>', text: 'Para one\n\nPara <b>two</b>' } : null,
       describe: (action, input) => action === 'web_search'
@@ -513,5 +514,39 @@ describe('NiceChatView web search', () => {
     expect(reply.status).toBe('error');
     expect(el.querySelector('.nc-msg-assistant').textContent).not.toContain('page text');
     expect(el.querySelector('[data-act="retry"]')).not.toBeNull();
+  });
+});
+
+describe('NiceChatView Browser panel in the desktop app', () => {
+  let unmount;
+  beforeEach(() => {
+    unmount = vi.fn();
+    globalThis.BrowserPanel = { available: () => true, mount: vi.fn(() => ({ unmount })), open: vi.fn(async () => ({})) };
+    globalThis.ChatBrowse = {
+      IDS: ['chat-web-search', 'chat-web-read'], register: () => true, allow: vi.fn(), forget: vi.fn(),
+      addressesIn: () => [], describe: (a, i) => ({ kind: 'read', title: 'Read example.com', url: i.url }),
+      page: (url) => ({ url, title: 'Example', text: 'Text' }),
+    };
+  });
+  afterEach(() => { delete globalThis.BrowserPanel; delete globalThis.ChatBrowse; });
+
+  it('opens the page in the browser only when the user asks, and hides it again for the page text', async () => {
+    mount('/');
+    el.querySelector('#nc-browse').click();
+    release = 'hold';
+    type('Read it');
+    send();
+    await flush();
+    calls[0].opts.onStep({ action: 'read_page', actionInput: { url: 'https://example.com/a' } });
+    await flush();
+    expect(BrowserPanel.open).not.toHaveBeenCalled();
+    el.querySelector('[data-act="side-live"]').click();
+    expect(BrowserPanel.open).toHaveBeenCalledWith('https://example.com/a');
+    expect(BrowserPanel.mount).toHaveBeenCalledTimes(1);
+    el.querySelector('[data-act="side-text"]').click();
+    expect(unmount).toHaveBeenLastCalledWith({ keep: false });
+    expect(el.querySelector('.nc-reader-title').textContent).toBe('Example');
+    release();
+    await settle();
   });
 });

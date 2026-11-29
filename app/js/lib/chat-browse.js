@@ -48,10 +48,13 @@ const ChatBrowse = (() => {
     try { const u = new URL(href); u.hash = ''; return u.href; } catch { return null; }
   }
 
-  // Addresses the chat holds now: the user's own, results and links seen.
-  function allow(list) {
+  // Addresses the reply holds now: the user's own, results and links seen.
+  // base resolves a page's relative links.
+  function allow(list, base) {
     (list || []).forEach(raw => {
-      const href = _norm(typeof raw === 'string' ? raw : (raw && raw.href));
+      const v = typeof raw === 'string' ? raw : (raw && raw.href);
+      let href = null;
+      try { href = _norm(new URL(v, base || undefined).href); } catch { href = null; }
       if (!href || !/^https?:/.test(href)) return;
       if (_allowed.size >= ALLOWED_MAX) _allowed.delete(_allowed.values().next().value);
       _allowed.add(href);
@@ -75,12 +78,12 @@ const ChatBrowse = (() => {
     if (!_mayRead(url)) throw new Error('read_page takes only an address from the user\'s messages, from search results or from a page already read. Search for it first.');
     const p = await _server()(url);
     const page = { url: p.url || url, title: p.title || '', text: String(p.text || '') };
-    allow([page.url, ...(p.links || [])]);
+    allow([page.url, ...(p.links || [])], page.url);
     _last = page;
     _pages.set(url, page);
     if (page.url !== url) _pages.set(_norm(page.url), page);
     const text = page.text.length > TEXT_MAX ? page.text.slice(0, TEXT_MAX) + '\n… [the rest of the page is cut]' : page.text;
-    const links = (p.links || []).map(l => _norm(typeof l === 'string' ? l : (l && l.href))).filter(h => h && /^https?:/.test(h)).slice(0, 30);
+    const links = (p.links || []).map(l => { try { return _norm(new URL(typeof l === 'string' ? l : (l && l.href), page.url).href); } catch { return null; } }).filter(h => h && /^https?:/.test(h)).slice(0, 30);
     return { note: NOTE, url: page.url, title: page.title, text, links };
   }
 
@@ -155,7 +158,9 @@ const ChatBrowse = (() => {
   function last() { return _last; }
   // The page read at an address this session, for the Browser panel.
   function page(url) { return _pages.get(_norm(url)) || null; }
-  function _reset() { _last = null; _pages.clear(); _allowed.clear(); _hosts.clear(); _registered = false; }
+  // A reply starts with nothing allowed but what it is given.
+  function forget() { _allowed.clear(); _hosts.clear(); }
+  function _reset() { _last = null; _pages.clear(); forget(); _registered = false; }
 
-  return { IDS, NOTE, register, describe, read, search, allow, addressesIn, last, page, _reset };
+  return { IDS, NOTE, register, describe, read, search, allow, forget, addressesIn, last, page, _reset };
 })();

@@ -143,7 +143,7 @@ const NiceChatView = (() => {
     const body = _route.kind === 'chat' ? _chatHTML(chat, project)
       : _route.kind === 'project' ? _projectHTML(project)
       : _homeHTML();
-    if (_webPane) { _webPane.unmount({ keep: _route.kind === 'chat' && _sideOpen }); _webPane = null; }
+    if (_webPane) { _webPane.unmount({ keep: _route.kind === 'chat' && _sideOpen && _sideLive && _desk() }); _webPane = null; }
     const side = _route.kind === 'chat' && _sideOpen;
     _el.innerHTML = `<div class="nc-split${side ? ' has-side' : ''}"><div class="nc nc-${_route.kind}">${body}${_promptHTML(chat)}</div>${side ? _sideHTML() : ''}</div>`;
     _wire();
@@ -749,7 +749,10 @@ const NiceChatView = (() => {
       const chat = ChatStore.chat(chatId);
       const browse = !!(chat && chat.browse) && typeof ChatBrowse !== 'undefined' && ChatBrowse.register();
       const steps = [];
-      // read_page takes only addresses the chat holds: the user's own first.
+      // read_page takes only addresses this reply holds: the user's own
+      // first, then what it finds. Each reply starts afresh, so nothing seen
+      // in another chat (or account) carries over.
+      if (browse) ChatBrowse.forget();
       if (browse) ChatBrowse.allow(ChatStore.messages(chatId).filter(m => m.role === 'user').flatMap(m => ChatBrowse.addressesIn(m.text)));
       const convo = AgentExecutor.converse(
         { id: null, name: 'NICE', config: { llm_engine: model, system_prompt: _systemPrompt(browse) } },
