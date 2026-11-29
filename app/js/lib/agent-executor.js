@@ -398,6 +398,7 @@ const AgentExecutor = (() => {
                 toolLabel:        block.name,
                 thought:          combinedText,
                 stepIndex:        stepIdx + 1,
+                toolContext:      opts && opts.toolContext,
               });
               const { result, images } = _splitToolImages(raw);
               stepImages = images;
@@ -520,6 +521,7 @@ const AgentExecutor = (() => {
               toolLabel:        parsed.action,
               thought:          parsed.thought,
               stepIndex:        stepIdx + 1,
+              toolContext:      opts && opts.toolContext,
             });
             // A reply in text form gets text back, so a tool's images are left
             // out here, with a note; never their data in the observation.

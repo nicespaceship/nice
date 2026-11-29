@@ -406,12 +406,12 @@ describe('NiceChatView', () => {
 });
 
 describe('NiceChatView web search', () => {
+  let lastSession = null;
   beforeEach(() => {
     globalThis.ChatBrowse = {
       IDS: ['chat-web-search', 'chat-web-read'],
       register: () => true,
-      allow: vi.fn(),
-      forget: vi.fn(),
+      session: vi.fn(() => { const sess = { allow: vi.fn() }; lastSession = sess; return sess; }),
       addressesIn: (t) => (String(t).match(/https?:\/\/\S+/g) || []),
       page: (url) => url === 'https://example.com/a' ? { url, title: 'Example <i>page</i>', text: 'Para one\n\nPara <b>two</b>' } : null,
       describe: (action, input) => action === 'web_search'
@@ -477,13 +477,14 @@ describe('NiceChatView web search', () => {
     expect(el.querySelector('.nc-side')).toBeNull();
   });
 
-  it('lets the reply read the addresses in the user\'s messages', async () => {
+  it('gives each reply its own session, holding the addresses in the user\'s messages', async () => {
     mount('/');
     el.querySelector('#nc-browse').click();
     type('Summarize https://example.com/a');
     send();
     await flush();
-    expect(ChatBrowse.allow).toHaveBeenCalledWith(['https://example.com/a']);
+    expect(lastSession.allow).toHaveBeenCalledWith(['https://example.com/a']);
+    expect(calls[0].opts.toolContext).toEqual({ browse: lastSession });
   });
 
   it('shows the page a reply read, as escaped text, beside the chat', async () => {
@@ -523,7 +524,7 @@ describe('NiceChatView Browser panel in the desktop app', () => {
     unmount = vi.fn();
     globalThis.BrowserPanel = { available: () => true, mount: vi.fn(() => ({ unmount })), open: vi.fn(async () => ({})) };
     globalThis.ChatBrowse = {
-      IDS: ['chat-web-search', 'chat-web-read'], register: () => true, allow: vi.fn(), forget: vi.fn(),
+      IDS: ['chat-web-search', 'chat-web-read'], register: () => true, session: () => ({ allow: vi.fn() }),
       addressesIn: () => [], describe: (a, i) => ({ kind: 'read', title: 'Read example.com', url: i.url }),
       page: (url) => ({ url, title: 'Example', text: 'Text' }),
     };

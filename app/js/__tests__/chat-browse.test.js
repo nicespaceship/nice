@@ -108,3 +108,21 @@ describe('ChatBrowse search when the engine blocks it', () => {
     await expect(ChatBrowse.search('cats')).rejects.toThrow('Web search is unavailable right now');
   });
 });
+
+describe('ChatBrowse sessions', () => {
+  beforeEach(() => {
+    ChatBrowse._reset();
+    globalThis.BrowserTools = { fetchPage: vi.fn(async (url) => ({ url, title: 'T', text: 'x', links: [{ title: 'no href' }] })) };
+  });
+  it('keeps each reply\'s addresses apart, through the tool context', async () => {
+    const executes = {};
+    globalThis.ToolRegistry = { register: (t) => { executes[t.name] = t.execute; } };
+    ChatBrowse.register();
+    const a = ChatBrowse.session(), b = ChatBrowse.session();
+    a.allow(['https://a.test/x']);
+    await expect(executes.read_page({ url: 'https://a.test/x' }, { toolContext: { browse: a } })).resolves.toMatchObject({ title: 'T' });
+    await expect(executes.read_page({ url: 'https://a.test/x' }, { toolContext: { browse: b } })).rejects.toThrow('only an address');
+    expect(b.allowed.size).toBe(0);
+    expect([...a.allowed].some(h => h.endsWith('/undefined'))).toBe(false);
+  });
+});

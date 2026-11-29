@@ -750,14 +750,14 @@ const NiceChatView = (() => {
       const browse = !!(chat && chat.browse) && typeof ChatBrowse !== 'undefined' && ChatBrowse.register();
       const steps = [];
       // read_page takes only addresses this reply holds: the user's own
-      // first, then what it finds. Each reply starts afresh, so nothing seen
-      // in another chat (or account) carries over.
-      if (browse) ChatBrowse.forget();
-      if (browse) ChatBrowse.allow(ChatStore.messages(chatId).filter(m => m.role === 'user').flatMap(m => ChatBrowse.addressesIn(m.text)));
+      // first, then what it finds. The session is this reply's alone.
+      const session = browse ? ChatBrowse.session() : null;
+      if (session) session.allow(ChatStore.messages(chatId).filter(m => m.role === 'user').flatMap(m => ChatBrowse.addressesIn(m.text)));
       const convo = AgentExecutor.converse(
         { id: null, name: 'NICE', config: { llm_engine: model, system_prompt: _systemPrompt(browse) } },
         {
           tools: browse ? ChatBrowse.IDS : [], maxSteps: browse ? BROWSE_STEPS : 1, history,
+          toolContext: session ? { browse: session } : undefined,
           shouldStop: () => turn.stop,
           onStep: browse ? (step) => {
             if (turn.stop || _turns.get(chatId) !== turn) return;
