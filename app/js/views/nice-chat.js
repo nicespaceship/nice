@@ -642,10 +642,12 @@ const NiceChatView = (() => {
   }
 
   // Whether a model searches the web itself: NICE's models whose provider
-  // has a search tool (ModelCatalog's `search`, nice-ai's SEARCH_PROVIDERS).
-  // Own-key models don't, yet.
+  // has a search tool (ModelCatalog's `search`, nice-ai's SEARCH_PROVIDERS),
+  // and own-key ones the desktop app can search with (OwnKeys.canSearch).
   function _canSearch(model) {
-    if (!model || /^byo:/.test(model) || typeof ModelCatalog === 'undefined' || !ModelCatalog.MODEL_CATALOG) return false;
+    if (!model) return false;
+    if (/^byo:/.test(model)) return typeof OwnKeys !== 'undefined' && typeof OwnKeys.canSearch === 'function' && OwnKeys.canSearch(model);
+    if (typeof ModelCatalog === 'undefined' || !ModelCatalog.MODEL_CATALOG) return false;
     const m = ModelCatalog.MODEL_CATALOG.find(x => x.id === _canon(model));
     return !!(m && m.search);
   }

@@ -527,6 +527,22 @@ describe('NiceChatView web search', () => {
     expect(el.querySelector('.nc-search-note').textContent).toContain('can\'t search the web');
   });
 
+  it('has an own-key model the desktop app can search with search the web', async () => {
+    globalThis.OwnKeys = { isOwnKey: (id) => /^byo:/.test(id), canSearch: (id) => id === 'byo:openai:gpt-6' };
+    try {
+      const c = ChatStore.createChat({ model: 'byo:openai:gpt-6' });
+      ChatStore.setChatBrowse(c.id, true);
+      mount('/chat/' + c.id, { id: c.id });
+      expect(el.querySelector('#nc-browse').title).toBe('Search the web');
+      type('News?');
+      send();
+      await settle();
+      expect(calls[0].opts.webSearch).toBe(true);
+      expect(calls[0].blueprint.config.system_prompt).toContain('Search the web');
+      expect(el.querySelector('.nc-search-note')).toBeNull();
+    } finally { delete globalThis.OwnKeys; }
+  });
+
   it('opens and closes the Browser panel beside a chat', async () => {
     mount('/');
     type('Hi');

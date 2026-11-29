@@ -140,3 +140,18 @@ describe('OwnKeys', () => {
     expect(list.querySelector('.own-key-model span').textContent).toBe('<b>bold</b>');
   });
 });
+
+describe('OwnKeys.canSearch', () => {
+  it('says which own-key models the desktop app can search with', () => {
+    expect(OwnKeys.canSearch('byo:anthropic:claude-x')).toBe(true);
+    expect(OwnKeys.canSearch('byo:google:gemini-x')).toBe(true);
+    expect(OwnKeys.canSearch('byo:openai:gpt-6')).toBe(true);
+    expect(OwnKeys.canSearch('byo:xai:grok-4.7')).toBe(true);
+    expect(OwnKeys.canSearch('byo:deepseek:deepseek-flash')).toBe(true);
+    expect(OwnKeys.canSearch('byo:groq:openai/gpt-oss-120b')).toBe(true);
+    expect(OwnKeys.canSearch('byo:groq:llama-4')).toBe(false);
+    expect(OwnKeys.canSearch('byo:moonshot:kimi-x')).toBe(false);
+    expect(OwnKeys.canSearch('byo:nvidia:nemotron')).toBe(false);
+    expect(OwnKeys.canSearch('gemini-2-5-flash')).toBe(false);
+  });
+});
