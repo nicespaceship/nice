@@ -352,3 +352,19 @@ describe('ToolRegistry', () => {
     });
   });
 });
+
+describe('web-search tool', () => {
+  afterEach(() => { delete globalThis.BrowserTools; });
+  it('searches through BrowserTools and caps the pages it lists', async () => {
+    const found = { query: 'q', summary: 'S', results: [] };
+    globalThis.BrowserTools = { search: vi.fn(async () => found), searchText: vi.fn(() => 'out') };
+    const out = await ToolRegistry.get('web-search').execute({ query: 'q', limit: 50 });
+    expect(out).toBe('out');
+    expect(BrowserTools.search).toHaveBeenCalledWith('q');
+    expect(BrowserTools.searchText).toHaveBeenCalledWith(found, 10);
+  });
+  it('says so when web search isn\'t loaded', async () => {
+    globalThis.BrowserTools = { search: async () => ({}) };
+    await expect(ToolRegistry.get('web-search').execute({ query: 'q' })).rejects.toThrow('not loaded');
+  });
+});

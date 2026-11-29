@@ -120,13 +120,26 @@ describe('BrowserTools.search', () => {
     expect(text).toContain('1. N\n   https://n.test/a');
   });
 
-  it('moves to the next model when one is down or answered without searching', async () => {
+  it('moves to the next model only when one is down or the plan can\'t run it', async () => {
     const invoke = await load((body) => body.model === 'gemini-2-5-flash' ? failed(503, 'Gemini isn\'t available on NICE right now.')
-      : body.model === 'gpt-oss-120b' ? reply({ web_search: { note: 'failed' } })
+      : body.model === 'gpt-oss-120b' ? failed(402, 'Pro subscription required for this model.')
       : reply({ citations: [] }));
     const r = await window.BrowserTools.search('q');
     expect(invoke.mock.calls.map(c => c[1].body.model)).toEqual(['gemini-2-5-flash', 'gpt-oss-120b', 'deepseek-v4-flash']);
     expect(r.summary).toBe('The Bills won 13-10.');
+  });
+
+  it('stops when a model answered without searching, so no other model is charged for nothing', async () => {
+    for (const note of ['failed', 'unavailable']) {
+      const invoke = await load(() => reply({ web_search: { note } }));
+      await expect(window.BrowserTools.search('q')).rejects.toThrow('didn\'t work this time');
+      expect(invoke).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('gives a free user the real reason, not the paid models\' upsell', async () => {
+    await load((body) => body.model === 'gemini-2-5-flash' ? failed(503, 'Gemini isn\'t available on NICE right now.') : failed(402, 'Pro subscription required for this model.'));
+    await expect(window.BrowserTools.search('q')).rejects.toThrow('Gemini isn\'t available');
   });
 
   it('stops at the user\'s search limit or a rate limit, and says why when no model could search', async () => {
