@@ -205,8 +205,39 @@ const ChatStore = (() => {
   // the chat shows only in a sandboxed frame.
   const SUGGEST_MAX = 20000;
 
-  // Only a reply's text, status, model, steps and search results change
-  // after it is written.
+  // The pages a user's message linked, as read for it: { url, title, text }
+  // or { url, error }. Kept so a follow-up question still has them; text
+  // is cut to what was sent with the prompt.
+  // A message keeps at most PAGES_MAX pages, and an account at most
+  // PAGES_TEXT_TOTAL of their text: past that the oldest pages keep their
+  // address and title only, so the account's one record stays well inside
+  // the browser's storage.
+  const PAGES_MAX = 3;
+  const PAGE_TEXT_MAX = 6000;
+  const PAGES_TEXT_TOTAL = 600000;
+  const _http = (u) => typeof u === 'string' && /^https?:\/\//i.test(u);
+  const _pages = (list) => (Array.isArray(list) ? list : [])
+    .filter(p => p && _http(p.url))
+    .slice(0, PAGES_MAX)
+    .map(p => ({
+      url: p.url.slice(0, 2000),
+      ...(_http(p.from) && p.from !== p.url ? { from: p.from.slice(0, 2000) } : {}),
+      ...(p.error ? { error: _clean(p.error, 300) } : { title: _clean(p.title, 200), text: String(p.text == null ? '' : p.text).slice(0, PAGE_TEXT_MAX) }),
+    }));
+  function _trimPages(data) {
+    const all = [];
+    Object.values(data.messages || {}).forEach(list => (list || []).forEach(m => (m.pages || []).forEach(p => { if (p.text) all.push({ m, p }); })));
+    let total = all.reduce((n, x) => n + x.p.text.length, 0);
+    all.sort((a, b) => String(a.m.created_at).localeCompare(String(b.m.created_at)));
+    for (const x of all) {
+      if (total <= PAGES_TEXT_TOTAL) break;
+      total -= x.p.text.length;
+      delete x.p.text;
+    }
+  }
+
+  // Only a reply's text, status, model, steps and search results, and the
+  // pages a user's message linked, change after it is written.
   function updateMessage(chatId, id, patch) {
     const data = _read();
     const m = (data.messages[chatId] || []).find(x => x.id === id);
@@ -220,6 +251,7 @@ const ChatStore = (() => {
       if (typeof patch.suggest === 'string' && patch.suggest && patch.suggest.length <= SUGGEST_MAX) m.suggest = patch.suggest;
       else delete m.suggest;
     }
+    if ('pages' in patch) { const pg = _pages(patch.pages); if (pg.length) m.pages = pg; else delete m.pages; _trimPages(data); }
     if ('searchNote' in patch) { if (patch.searchNote) m.searchNote = String(patch.searchNote).slice(0, 20); else delete m.searchNote; }
     _write(data, { type: 'message', chatId, id });
     return m;
