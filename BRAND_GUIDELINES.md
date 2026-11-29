@@ -17,11 +17,11 @@ The app is being renamed **La Forge** (laforgeos.com; "OS" is for open source). 
 - **The mark: the forged cube.** A regular hexagon read as a cube, split into an L and an F. Every edge is vertical or at 30°, and each face is a 6×6 grid in 2-unit steps:
   - **L:** the top face's back band and the left face's outer column, 2 units each.
   - **Cut between the L and the F:** 2 units, across the top and down the side.
-  - **F:** its two white cuts (the top one and the middle V) are each 2 units wide and 3 long, and end in line.
+  - **F:** two white cuts, each 2 units wide: a flat 3-unit band on the top face, and the middle cut, which runs 3 units across the right face and wraps the front corner into the left face. Both end in line, 3 units from the corner.
 
-  One path, no font or mask: `assets/laforge/laforge-mark.svg` (auto light/dark), `laforge-mark-dark.svg` (black), `laforge-mark-light.svg` (white), `favicon.svg`. Rebuild it from the grid, never by eye.
-- **App icon:** `assets/laforge/laforge-icon.svg`, the white mark on a near-black rounded square, plus PNGs at 1024, 512, 192 and 180 px.
-- **Wordmark:** "La Forge" in **Geist** SemiBold (600), letter spacing −0.035em, sentence case. The lockup places the mark at about the height of the "L", with a gap of about a quarter of the mark's width: `laforge-lockup-dark.png` / `laforge-lockup-light.png`.
+  One path, no font or mask, black and white only: `assets/laforge/laforge-mark.svg` and `favicon.svg` (both switch with the system's light or dark mode), `laforge-mark-dark.svg` (black), `laforge-mark-light.svg` (white), plus PNGs of the black mark at 512, 64, 32 and 16 px and the white mark at 512. Rebuild it from the grid, never by eye.
+- **App icon:** `assets/laforge/laforge-icon.svg`, the white mark on a near-black rounded square, with PNGs at 512 and 192 px for the web app. `laforge-icon-square.svg` is the same without the rounding, for platforms that round the corners themselves: its PNGs at 1024 (App Store, macOS) and 180 px (iOS home screen) are opaque full squares.
+- **Wordmark:** "La Forge" in **Geist** SemiBold (600), letter spacing −0.035em, sentence case. In the lockup the mark stands about 1.45 times the height of the capital L, centred on it, with a gap of about 0.4 of the mark's width: `laforge-lockup-dark.png` and `laforge-lockup-light.png`.
 - **Color:** monochrome, as with NICE. The mark must work in solid black and solid white.
 - **The name:** "La Forge" is French for "the forge". Don't reference Star Trek or any character in public copy, artwork or the mark.
 
