@@ -85,7 +85,7 @@ const OFFLINE_HTML = `<!DOCTYPE html>
 <div class="wrap">
   <div class="icon">📡</div>
   <h1>You're Offline</h1>
-  <p>La Forge needs an internet connection for this page. Your cached data is still available — try navigating to a previously visited page.</p>
+  <p>La Forge needs an internet connection for this page. Your cached data is still here, so try a page you've visited before.</p>
   <a href="/app/" class="btn">Go to Dashboard</a>
 </div>
 </body>

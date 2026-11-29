@@ -2239,7 +2239,7 @@ The user's code runs in a browser preview. Generate production-quality code.`;
         body: key,
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data || typeof data.system !== 'string') throw new Error((data && data.error) || 'NICE could not get your theme\'s voice for this reply. Try again.');
+      if (!res.ok || !data || typeof data.system !== 'string') throw new Error((data && data.error) || 'La Forge could not get your theme\'s voice for this reply. Try again.');
       return data.system;
     })();
     _ownPrompt.set(req.provider, { key, promise });
@@ -2533,7 +2533,7 @@ The user's code runs in a browser preview. Generate production-quality code.`;
 
         _callEdgeLLM(text, { modelOverride: id, abortSignal: ctrl.signal, thread: threads[i], attachments, onChunk, billingToast: false })
           .then(res => {
-            if (!res) return done(_cardError(id, 'NICE could not reach the model service. Check your connection and try again.'));
+            if (!res) return done(_cardError(id, 'La Forge could not reach the model service. Check your connection and try again.'));
             if (!res.text) return done(_cardError(id, 'No answer came back. Try again.'));
             const reply = _cardReply(id, { text: res.text });
             done(reply);
