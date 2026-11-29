@@ -70,8 +70,14 @@ test.describe('Smoke Tests', () => {
     // lives in the account menu.
     await expect(sidebar).toHaveClass(/\bopen\b/);
     await expect(sidebar.locator('use[href="#icon-nice"]')).toHaveCount(0);
-    const nice = page.locator('.side-header .app-mode-btn', { hasText: 'NICE' });
+    const nice = page.locator('.side-header .app-mode-btn[aria-label="NICE"]');
     await expect(nice).toHaveAttribute('href', '#/');
+    // Icon-only, named on hover; back and forward sit beside the toggle.
+    await expect(nice.locator('use[href="#icon-orchestrate"]')).toHaveCount(1);
+    await expect(page.locator('#app-mode-code')).toHaveAttribute('data-tip', 'Code');
+    await expect(page.locator('#app-nav-back')).toBeVisible();
+    await expect(page.locator('#app-nav-forward')).toBeVisible();
+    await expect(page.locator('#side-search')).toBeVisible();
     await expect(page.locator('#app-mode-code')).toBeVisible();
     await expect(page.locator('.side-primary')).toHaveCount(0);
     await expect(page.locator('#side-ships')).toBeAttached();
@@ -229,7 +235,7 @@ test.describe('Smoke Tests', () => {
     // toggle closes it too.
     await page.evaluate(() => { location.hash = '#/blueprints'; });
     await page.waitForFunction(() => location.hash === '#/blueprints');
-    await page.locator('#app-sidebar .app-mode-btn', { hasText: 'NICE' }).click();
+    await page.locator('#app-sidebar .app-mode-btn[aria-label="NICE"]').click();
     await page.waitForFunction(() => location.hash === '#/');
     await expect(page.locator('#app-sidebar')).not.toHaveClass(/\bopen\b/);
     await page.locator('#mobile-sidebar-toggle').click();
@@ -551,7 +557,9 @@ test.describe('Dashboard', () => {
     await expect(page.locator('#side-ships .side-chat')).toHaveCount(0);
     // The switch holds NICE and Code only; a Blueprints page still shows the
     // spaceships in the sidebar, and lights neither button.
-    await expect(page.locator('.app-mode .app-mode-btn')).toHaveText(['NICE', 'Code']);
+    await expect(page.locator('.app-mode .app-mode-btn')).toHaveCount(2);
+    await expect(page.locator('.app-mode .app-mode-btn').nth(0)).toHaveAttribute('aria-label', 'NICE');
+    await expect(page.locator('.app-mode .app-mode-btn').nth(1)).toHaveAttribute('aria-label', 'Code');
     await navigateTo(page, '#/blueprints/home', 'Home');
     await expect(page.locator('#side-ships .side-group')).toHaveCount(0);
     await expect(page.locator('#side-ships .side-ship-new')).toBeVisible();

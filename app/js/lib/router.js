@@ -246,8 +246,9 @@ const Router = (() => {
   }
 
   function _updateNav(p) {
-    document.querySelectorAll('.side-link').forEach(a => {
-      const href = (a.getAttribute('href') || '').replace('#', '');
+    // Only links: a side-link button (New chat, Search) is never the page.
+    document.querySelectorAll('a.side-link[href]').forEach(a => {
+      const href = a.getAttribute('href').replace('#', '');
       _setCurrent(a, href === p || (p.startsWith(href + '/') && href !== '/'));
     });
 

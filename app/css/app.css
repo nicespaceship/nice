@@ -486,7 +486,8 @@ h4 { font-size: var(--text-base); font-weight: var(--fw-medium); line-height: va
 [data-theme="rx-78-2"] .app-mobile-bar .mobile-bar-theme { color: #d4a017; }
 /* Sidebar utility icons — boost contrast against Federation blue background */
 [data-theme="rx-78-2"] .app-sidebar #btn-darklight,
-[data-theme="rx-78-2"] .app-sidebar #app-sidebar-toggle { color: #d4a017; }
+[data-theme="rx-78-2"] .app-sidebar #app-sidebar-toggle,
+[data-theme="rx-78-2"] .app-sidebar .side-history-btn:not(:disabled) { color: #d4a017; }
 [data-theme="rx-78-2"] .app-sidebar .app-mode-btn:not(.is-on) { color: rgba(255,255,255,0.85); }
 [data-theme="rx-78-2"] .app-sidebar #btn-darklight svg { color: #d4a017; }
 /* Active state for header buttons + font-picker — Gundam gold for contrast */
@@ -1218,7 +1219,9 @@ h4 { font-size: var(--text-base); font-weight: var(--fw-medium); line-height: va
    turned to point out. */
 @media (min-width:769px) {
   .app-sidebar:not(.open) .side-header { justify-content:center; padding:0; }
-  .app-sidebar:not(.open) .app-mode { display:none; }
+  .app-sidebar:not(.open) .app-mode,
+  .app-sidebar:not(.open) .side-history-btn { display:none; }
+  .app-sidebar:not(.open) .side-actions { padding:4px 0; }
   .app-sidebar:not(.open) #app-sidebar-toggle .icon { transform:scaleX(-1); }
 }
 /* NICE / Code switch */
@@ -1227,7 +1230,7 @@ h4 { font-size: var(--text-base); font-weight: var(--fw-medium); line-height: va
   border-radius:10px; background:var(--surface2, var(--surface));
 }
 .app-mode-btn {
-  display:inline-flex; align-items:center; height:30px; padding:0 10px;
+  display:inline-flex; align-items:center; justify-content:center; height:30px; width:34px; padding:0;
   border:0; border-radius:8px; background:transparent;
   color:var(--text-muted); font-family:var(--font-b); font-size:var(--text-sm);
   font-weight:var(--fw-medium); line-height:1; text-decoration:none; cursor:pointer;
@@ -1244,6 +1247,26 @@ h4 { font-size: var(--text-base); font-weight: var(--fw-medium); line-height: va
 }
 .side-theme-btn:hover { color:var(--accent, var(--nav-text, var(--text))); }
 .side-theme-btn .icon { width:20px; height:20px; }
+.side-header-nav { display:flex; align-items:center; gap:0; }
+.side-history-btn { width:30px; }
+.side-history-btn .icon { width:18px; height:18px; }
+.app-mode-btn .icon { width:18px; height:18px; }
+/* Hover labels for the sidebar's icon buttons, as in Claude. One label
+   lives on <body> (nice.js places it), so no clipping container or theme
+   overflow can cut it off: under the button, or beside it on the rail. */
+.side-tip {
+  position:fixed; left:var(--tip-x, 0); top:var(--tip-y, 0); z-index:1000; pointer-events:none; white-space:nowrap;
+  padding:4px 8px; border-radius:6px; border:1px solid var(--border);
+  background:var(--panel-bg, var(--surface)); color:var(--text);
+  font-family:var(--font-b); font-size:var(--text-xs); font-weight:var(--fw-medium); line-height:var(--lh-snug);
+}
+.side-tip[hidden] { display:none; }
+.side-history-btn:disabled { opacity:.35; cursor:default; }
+.side-history-btn:disabled:hover { color:var(--nav-text-muted, var(--text-muted)); }
+/* Search sits under the header in NICE, as in Claude. */
+.side-actions { display:flex; flex-direction:column; gap:2px; padding:4px 8px 8px; flex-shrink:0; }
+.side-action { border:0; background:transparent; cursor:pointer; text-align:left; padding:8px 12px; }
+html:not([data-app-mode="nice"]) .side-actions { display:none; }
 
 /* The user's projects. They stay on the collapsed rail as marks; labels
    and the section title need the open width. The list is the part of the

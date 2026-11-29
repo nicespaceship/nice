@@ -2279,8 +2279,11 @@ html:not([data-theme]),
 [data-theme="lcars"] .side-ship-row.menu-open .side-ship-more { background:rgba(0,0,0,.12); color:#000; }
 [data-theme="lcars"] .side-link .side-link-label { margin-left:0; }
 
-/* The project list is first under the header now: clear the elbow. */
-[data-theme="lcars"] .app-sidebar.open .side-ships { padding-top:28px; }
+/* Clear the elbow under the header: Search comes first in
+   NICE, the project list in the other modes. */
+[data-theme="lcars"] .app-sidebar.open .side-ships,
+[data-theme="lcars"] .app-sidebar.open .side-actions { padding-top:28px; }
+[data-theme="lcars"][data-app-mode="nice"] .app-sidebar.open .side-ships { padding-top:0; }
 
 /* Fill empty sidebar space with colored bar — only when open */
 [data-theme="lcars"] .app-sidebar.open .side-ships::after {

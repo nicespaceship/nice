@@ -844,7 +844,7 @@ const NICE = (() => {
       const label = open ? 'Close sidebar' : 'Open sidebar';
       toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       toggle.setAttribute('aria-label', label);
-      toggle.title = label;
+      toggle.dataset.tip = label;
     };
     if (toggle) {
       toggle.addEventListener('click', (e) => {
@@ -859,6 +859,83 @@ const NICE = (() => {
       new MutationObserver(syncToggle).observe(sidebar, { attributes: true, attributeFilter: ['class'] });
       syncToggle();
     }
+    // Back and forward walk this page's own history. With the Navigation
+    // API they switch off where the next step would leave the app (the tab's
+    // first entry, or a page before it); without it (older Safari and
+    // Firefox) they act like the browser's own, so Back can leave there.
+    const backBtn = document.getElementById('app-nav-back');
+    const fwdBtn = document.getElementById('app-nav-forward');
+    const nav = window.navigation;
+    const _inApp = (e) => { try { const u = new URL(e.url); return u.origin === location.origin && u.pathname === location.pathname; } catch { return false; } };
+    const _neighbour = (step) => {
+      if (!nav || !nav.entries || !nav.currentEntry) return null;
+      return nav.entries().find(e => e.index === nav.currentEntry.index + step) || null;
+    };
+    const syncHistory = () => {
+      if (!nav || !nav.entries || !nav.currentEntry) return;
+      const back = _neighbour(-1), fwd = _neighbour(1);
+      if (backBtn) backBtn.disabled = !(back && _inApp(back));
+      if (fwdBtn) fwdBtn.disabled = !(fwd && _inApp(fwd));
+    };
+    backBtn?.addEventListener('click', () => { if (!backBtn.disabled) history.back(); });
+    fwdBtn?.addEventListener('click', () => { if (!fwdBtn.disabled) history.forward(); });
+    if (nav && nav.addEventListener) nav.addEventListener('currententrychange', syncHistory);
+    window.addEventListener('hashchange', syncHistory);
+    syncHistory();
+
+    // Hover labels for the sidebar's icon buttons: one label on <body>, so
+    // nothing in the sidebar clips it. Under the button, or beside it on
+    // the collapsed rail. Mouse hover or keyboard focus only (a tap on a
+    // phone leaves no label behind).
+    const tip = document.createElement('div');
+    tip.className = 'side-tip';
+    tip.setAttribute('aria-hidden', 'true');
+    tip.hidden = true;
+    document.body.appendChild(tip);
+    const showTip = (el) => {
+      const text = el.dataset.tip;
+      if (!text) return;
+      tip.textContent = text;
+      tip.hidden = false;
+      const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      const rail = !sidebar.classList.contains('open') && !_isMobile();
+      let left, top;
+      if (rail) { left = r.right + 8; top = r.top + r.height / 2 - h / 2; }
+      else { left = r.left + r.width / 2 - w / 2; top = r.bottom + 6; }
+      left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+      tip.style.setProperty('--tip-x', Math.round(left) + 'px');
+      tip.style.setProperty('--tip-y', Math.round(top) + 'px');
+    };
+    const hideTip = () => { tip.hidden = true; };
+    // Only the header's buttons, and Search on the rail (open,
+    // they show their own words). The Themes panel draws its own labels.
+    const tipTarget = (node) => {
+      const el = node && node.closest && node.closest('.side-header [data-tip], .side-actions [data-tip]');
+      if (!el) return null;
+      if (el.closest('.side-actions') && sidebar.classList.contains('open')) return null;
+      return el;
+    };
+    sidebar.addEventListener('pointerover', (e) => {
+      const el = tipTarget(e.target);
+      if (el && e.pointerType === 'mouse') showTip(el);
+    });
+    sidebar.addEventListener('pointerout', (e) => {
+      const el = tipTarget(e.target);
+      if (el && !el.contains(e.relatedTarget)) hideTip();
+    });
+    sidebar.addEventListener('focusin', (e) => {
+      const el = tipTarget(e.target);
+      if (el && el.matches(':focus-visible')) showTip(el);
+    });
+    sidebar.addEventListener('focusout', hideTip);
+    sidebar.addEventListener('click', hideTip);
+    window.addEventListener('scroll', hideTip, true);
+    window.addEventListener('hashchange', hideTip);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+    new MutationObserver(hideTip).observe(sidebar, { attributes: true, attributeFilter: ['class'] });
+    document.getElementById('side-search')?.addEventListener('click', () => {
+      if (typeof CommandPalette !== 'undefined' && CommandPalette.open) CommandPalette.open();
+    });
     // NICE / Code switch: the mode the page on screen belongs to (a
     // Blueprints page has no button there for now, so neither lights).
     // NICE's own button keeps Router's aria-current (it is a home link).
