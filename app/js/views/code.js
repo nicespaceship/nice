@@ -150,7 +150,7 @@ const CodeView = (() => {
     el.innerHTML = `
       <div class="code-empty">
         <svg class="code-empty-icon" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><use href="#icon-terminal"/></svg>
-        <h1 class="code-empty-title">Code runs in the NICE desktop app</h1>
+        <h1 class="code-empty-title">Code runs in the La Forge desktop app</h1>
         <p class="code-empty-text">Code opens a folder on your computer and puts its files and a terminal next to a chat. The agent reads the code, edits files and runs commands there, asking you first before it changes anything. A web page can't reach your files or a terminal, so Code lives in the desktop app.</p>
         <a class="btn btn-sm" href="#/">Back to NICE</a>
       </div>`;
@@ -390,7 +390,7 @@ const CodeView = (() => {
 
   function _systemPrompt() {
     return [
-      `You are Code, the coding agent in NICE, working in the folder "${_ws.name}" on the user's computer. Paths are relative to that folder.`,
+      `You are Code, the coding agent in La Forge, working in the folder "${_ws.name}" on the user's computer. Paths are relative to that folder.`,
       'Use your tools to do the work rather than describing it: list_files, search_files and read_file to find and read code; edit_file to change a file, write_file to create one; run_command for tests, builds and git.',
       'Read a file before you edit it, and copy old_text exactly from what you read, including its indentation. Keep changes small and focused on what was asked.',
       'The user approves edits and commands before they happen and may decline one. If they do, do not retry it; take a different approach or ask.',
@@ -413,7 +413,7 @@ const CodeView = (() => {
     const model = (_el.querySelector('#code-model') || {}).value || 'gemini-2-5-flash';
     const user = typeof State !== 'undefined' ? State.get('user') : null;
     if (!user && !_isOwnKey(model)) {
-      _addMsg({ role: 'note', text: 'NICE\'s hosted models need a NICE account. Sign in, or add your own API key (the key button above) and pick one of its models.' });
+      _addMsg({ role: 'note', text: 'La Forge\'s hosted models need a La Forge account. Sign in, or add your own API key (the key button above) and pick one of its models.' });
       return;
     }
     if (typeof AgentExecutor === 'undefined') {

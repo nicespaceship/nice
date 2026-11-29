@@ -413,7 +413,7 @@ const ShipLog = (() => {
   }
 
   async function _invokeOwnKey(params) {
-    if (typeof OwnKeys === 'undefined') return { data: null, error: { message: 'Models on your own key run in the NICE desktop app.' } };
+    if (typeof OwnKeys === 'undefined') return { data: null, error: { message: 'Models on your own key run in the La Forge desktop app.' } };
     const body = { ...params };
     delete body.auto_downgrade;
     delete body.stream;

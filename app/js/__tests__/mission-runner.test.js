@@ -206,7 +206,7 @@ describe('MissionRunner', () => {
 
     it('refuses an active schedule whose steps run on the user\'s own key, naming the agents', async () => {
       await expect(MissionRunner.upsertScheduledMission(spec(planFor('own1', 'nice', 'own2', 'own1'))))
-        .rejects.toThrow("Scheduled runs happen on NICE's servers, which can't use your own API keys. Switch Ada and Grace to a NICE model to schedule this.");
+        .rejects.toThrow("Scheduled runs happen on La Forge's servers, which can't use your own API keys. Switch Ada and Grace to a La Forge model to schedule this.");
       expect(Object.keys(_db.missions || {})).toHaveLength(0);
     });
 

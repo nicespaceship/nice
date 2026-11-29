@@ -2100,7 +2100,7 @@ const NICE = (() => {
 
     window.addEventListener('appinstalled', () => {
       _deferredInstallPrompt = null;
-      if (typeof Notify !== 'undefined') Notify.send({ title: 'NICE Installed', message: 'App installed successfully!', type: 'success' });
+      if (typeof Notify !== 'undefined') Notify.send({ title: 'La Forge installed', message: 'La Forge is on this device.', type: 'success' });
     });
   }
 
@@ -2119,7 +2119,7 @@ const NICE = (() => {
     banner.id = 'update-banner';
     banner.className = 'app-banner update-banner';
     banner.setAttribute('role', 'status');
-    banner.innerHTML = '<span>A new version of NICE is ready.</span>'
+    banner.innerHTML = '<span>A new version of La Forge is ready.</span>'
       + '<button type="button" class="btn btn-xs btn-primary update-banner-reload">Reload</button>'
       + '<button type="button" class="update-banner-dismiss" aria-label="Dismiss">&times;</button>';
     banner.querySelector('.update-banner-reload').addEventListener('click', () => {

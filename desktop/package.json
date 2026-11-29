@@ -1,7 +1,7 @@
 {
   "name": "nice-spaceship-desktop",
   "version": "3.5.0",
-  "description": "NICE Desktop — Mission Control for AI Agent Fleets",
+  "description": "La Forge desktop app: AI models working together, and Code for your own folders",
   "main": "main.js",
   "scripts": {
     "start": "electron .",

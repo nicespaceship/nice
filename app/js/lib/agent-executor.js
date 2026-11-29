@@ -1135,7 +1135,7 @@ const AgentExecutor = (() => {
 
   async function _invokeOwnKey(body) {
     const llm = typeof window !== 'undefined' && window.NiceDesktop && window.NiceDesktop.llm;
-    if (!llm) return { data: null, error: { message: 'Models on your own API key run in the NICE desktop app.' } };
+    if (!llm) return { data: null, error: { message: 'Models on your own API key run in the La Forge desktop app.' } };
     try {
       return { data: await llm.chat(body), error: null };
     } catch (e) {

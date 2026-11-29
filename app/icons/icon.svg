@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <style>.bg{fill:#fff}.mark{fill:#000}@media (prefers-color-scheme:dark){.bg{fill:#000}.mark{fill:#fff}}</style>
-  <rect class="bg" width="512" height="512"/>
-  <path class="mark" fill-rule="evenodd" transform="translate(107.52 135.71) scale(3.7590)" d="M11 0H68A11 11 0 0 1 79 11V53A11 11 0 0 1 68 64H11A11 11 0 0 1 0 53V11A11 11 0 0 1 11 0ZM11.11 64L11.11 0L24.19 0L55.45 42.97L55.45 0L67.89 0L67.89 64L55.45 64L23.64 20.21L23.64 64Z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><rect width="1024" height="1024" rx="224" fill="#0a0a0a"/><path fill="#fafafa" transform="translate(512 512) scale(3.1)" d="M-86.6025 -50L0 -100L28.8675 -83.3333L-57.735 -33.3333L-57.735 66.6667L-86.6025 50ZM57.735 -66.6667L86.6025 -50L86.6025 50L0 100L-28.8675 83.3333L-28.8675 50L0 66.6667L43.3013 41.6667L43.3013 8.3333L0 33.3333L-28.8675 16.6667L-28.8675 -16.6667L0 0L43.3013 -25L14.4338 -41.6667Z"/></svg>

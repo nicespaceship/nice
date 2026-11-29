@@ -419,7 +419,7 @@ const NiceChatView = (() => {
     };
     sr.onerror = (ev) => {
       const why = ev && ev.error;
-      if (why === 'not-allowed' || why === 'service-not-allowed') _tell('Microphone blocked', 'Allow microphone access for NICE to record.');
+      if (why === 'not-allowed' || why === 'service-not-allowed') _tell('Microphone blocked', 'Allow microphone access for La Forge to record.');
       else if (why === 'network') _tell('Recording didn\'t work', 'The speech service could not be reached.');
       else if (why !== 'no-speech' && why !== 'aborted') _tell('Recording didn\'t work', 'Try again.');
     };
@@ -594,7 +594,7 @@ const NiceChatView = (() => {
   }
 
   function _systemPrompt() {
-    return 'You are a helpful assistant in NICE, an app where people chat with AI models. '
+    return 'You are a helpful assistant in NICE, the chat in La Forge, an app where people chat with AI models. '
       + 'Answer clearly and directly. Use Markdown for structure when it helps.';
   }
 

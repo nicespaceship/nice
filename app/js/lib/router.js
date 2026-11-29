@@ -132,10 +132,10 @@ const Router = (() => {
     }
 
     // Update page title in header
-    const title = view.title || 'NICE';
+    const title = view.title || 'La Forge';
     const titleEl = document.getElementById('app-page-title');
     if (titleEl) titleEl.textContent = title;
-    document.title = `${title} — NICE`;
+    document.title = `${title} — La Forge`;
 
     // Announce route change to screen readers
     const announcer = document.getElementById('sr-announcer');

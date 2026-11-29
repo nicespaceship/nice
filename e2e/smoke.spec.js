@@ -123,7 +123,7 @@ test.describe('Smoke Tests', () => {
     // Code opens #/code; on the website it says Code runs in the desktop app.
     await page.locator('#app-mode-code').click();
     await page.waitForFunction(() => location.hash === '#/code');
-    await expect(page.locator('.code-empty-title')).toHaveText('Code runs in the NICE desktop app');
+    await expect(page.locator('.code-empty-title')).toHaveText('Code runs in the La Forge desktop app');
     await expect(page.locator('#app-mode-code')).toHaveClass(/\bis-on\b/);
     await expect(nice).not.toHaveClass(/\bis-on\b/);
     await expect(page.locator('#nice-ai-panel, .nice-ai').first()).toBeHidden();

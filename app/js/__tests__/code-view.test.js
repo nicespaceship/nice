@@ -99,7 +99,7 @@ afterEach(() => { delete window.NiceDesktop; delete globalThis.AgentExecutor; de
 describe('CodeView on the website', () => {
   it('says Code runs in the desktop app and asks before it changes anything', async () => {
     const { el } = await mountView(CodeView);
-    expect(el.querySelector('.code-empty-title').textContent).toBe('Code runs in the NICE desktop app');
+    expect(el.querySelector('.code-empty-title').textContent).toBe('Code runs in the La Forge desktop app');
     const text = el.querySelector('.code-empty-text').textContent;
     expect(text).toContain('asking you first');
     expect(text).not.toContain('—');
@@ -693,7 +693,7 @@ describe('CodeView in the desktop app', () => {
     expect(AgentExecutor.converse).not.toHaveBeenCalled();
     const note = el.querySelector('.code-msg-note').textContent;
     expect(note).toContain('Sign in');
-    expect(note).toContain("NICE's hosted models");
+    expect(note).toContain("La Forge's hosted models");
     expect(note).toContain('your own API key');
   });
 

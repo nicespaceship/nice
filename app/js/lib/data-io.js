@@ -47,7 +47,7 @@ const DataIO = (() => {
     URL.revokeObjectURL(url);
 
     if (typeof Notify !== 'undefined') {
-      Notify.send({ title: 'Data Exported', message: 'Your NICE data has been downloaded.', type: 'system' });
+      Notify.send({ title: 'Data Exported', message: 'Your La Forge data has been downloaded.', type: 'system' });
     }
   }
 
@@ -64,13 +64,13 @@ const DataIO = (() => {
         const envelope = JSON.parse(e.target.result);
 
         if (!envelope.version || !envelope.localStorage) {
-          alert('Invalid NICE export file. Missing required fields.');
+          alert('That file is not a La Forge export. It is missing required fields.');
           return;
         }
 
         const count = Object.keys(envelope.localStorage).length;
         const date = envelope.exportDate ? new Date(envelope.exportDate).toLocaleDateString() : 'unknown';
-        if (!confirm(`Import NICE data from ${date}?\n\n${count} settings will be restored.\nThe page will reload after import.`)) return;
+        if (!confirm(`Import La Forge data from ${date}?\n\n${count} settings will be restored.\nThe page will reload after import.`)) return;
 
         // Restore localStorage
         Object.entries(envelope.localStorage).forEach(([key, val]) => {

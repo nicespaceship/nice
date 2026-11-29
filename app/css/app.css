@@ -129,7 +129,7 @@ h4 { font-size: var(--text-base); font-weight: var(--fw-medium); line-height: va
 
 /* .app-brand and .side-collapse-btn rules removed in #382 — those
    buttons no longer exist (mode tabs replaced the sidebar header).
-   .app-brand-text below is still used by the mobile bar's "NICE"
+   .app-brand-text below is still used by the mobile bar's "La Forge"
    label, so it stays. */
 .app-brand-text {
   font-family:var(--font-brand, var(--font-h)); font-size:var(--text-xl); font-weight:var(--fw-bold);
@@ -1699,7 +1699,7 @@ html:not([data-theme]) .app-main,
 }
 .mobile-bar-btn-nice:hover { color:var(--accent); opacity:.85; }
 .mobile-bar-nice-logo {
-  height:22px; width:auto; aspect-ratio:79/64; fill:currentColor; display:block;
+  height:24px; width:24px; fill:currentColor; display:block;
 }
 .app-mobile-bar .app-brand-text {
   font-family:var(--font-brand, var(--font-h)); font-size:var(--text-sm); font-weight:var(--fw-bold);

@@ -65,7 +65,7 @@ describe('Router on a route with no view', () => {
     expect(host.textContent).toContain('Page Not Found');
     expect(document.getElementById('app-fixed-tabs').children).toHaveLength(0);
     expect(CoreReactor.setVisible).toHaveBeenCalledWith(false);
-    expect(document.title).toBe('Page Not Found — NICE');
+    expect(document.title).toBe('Page Not Found — La Forge');
     expect(document.getElementById('app-page-title').textContent).toBe('Page Not Found');
     expect(current()).toEqual([]);
     // Leaving the not-found page destroys nothing twice.
