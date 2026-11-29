@@ -307,7 +307,8 @@ const NiceChatView = (() => {
     // A source, or a page a reply read, opens in the Browser panel. A click
     // with a modifier (a new tab, a new window) is the browser's.
     const link = e.target.closest('.nc-sources-list a, .nc-step a');
-    if (link && _el.contains(link) && e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+    if (link && _el.contains(link) && e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+      && /^https?:\/\//i.test(link.getAttribute('href') || '')) {
       e.preventDefault();
       _openSource(link.getAttribute('href'));
       return;
@@ -621,16 +622,36 @@ const NiceChatView = (() => {
   // The conversation so far, as the model reads it: finished turns only.
   // Files are named in the text: "Attached" only for the turn being
   // answered while its files go with it, otherwise as gone before.
+  // Kept pages ride with later questions, within a budget: the full text of
+  // the pages on the latest PAGE_TURNS messages that linked any, up to
+  // PAGE_CHARS in all; older ones by address only. The message being
+  // answered gets its pages from _readLinked.
+  const PAGE_TURNS = 2;
+  const PAGE_CHARS = 24000;
   function _history(chatId, uptoId, answering) {
     const out = [];
-    for (const m of ChatStore.messages(chatId)) {
+    const msgs = ChatStore.messages(chatId);
+    const upto = msgs.findIndex(m => m.id === uptoId);
+    const full = new Set();
+    let chars = 0;
+    for (let i = (upto < 0 ? msgs.length : upto) - 1; i >= 0 && full.size < PAGE_TURNS; i--) {
+      const m = msgs[i];
+      if (m.role !== 'user' || m.id === answering || !(m.pages || []).length) continue;
+      const size = m.pages.reduce((n, p) => n + (p.text || '').length, 0);
+      if (chars + size > PAGE_CHARS) break;
+      chars += size;
+      full.add(m.id);
+    }
+    for (const m of msgs) {
       if (m.id === uptoId) break;
       if (m.role === 'assistant' && m.status) continue;
       const names = (m.files || []).map(f => f.name).join(', ');
       const named = !names ? ''
         : (m.id === answering && _sentFiles.has(m.id)) ? `(Attached: ${names})`
         : `(Attached earlier, not sent again: ${names})`;
-      out.push({ role: m.role, content: [m.text, named].filter(Boolean).join('\n\n') + (m.role === 'user' ? _pagesBlock(m.pages) : '') });
+      const pages = m.role !== 'user' || m.id === answering ? ''
+        : full.has(m.id) ? _pagesBlock(m.pages) : _pagesNamed(m.pages);
+      out.push({ role: m.role, content: [m.text, named].filter(Boolean).join('\n\n') + pages });
     }
     // A user turn whose reply failed or stopped leaves two user turns in a
     // row; providers want them to alternate, so the earlier ones merge.
@@ -742,7 +763,7 @@ const NiceChatView = (() => {
   function _keptPage(url) {
     if (!_route || _route.kind !== 'chat') return null;
     for (const m of ChatStore.messages(_route.id)) {
-      const p = (m.pages || []).find(x => x.url === url && !x.error);
+      const p = (m.pages || []).find(x => (x.url === url || x.from === url) && x.text);
       if (p) return p;
     }
     return null;
@@ -774,7 +795,8 @@ const NiceChatView = (() => {
     s.allow([url]);
     try { await ChatBrowse.read(url, s); }
     catch (e) { if (_sideReading === url) _sideError = { url, message: (e && e.message) || String(e) }; }
-    if (_sideReading !== url) return;
+    // The page moved on (another chat, another source) while it read.
+    if (!_el || _sideReading !== url) return;
     _sideReading = null;
     const side = _el && _el.querySelector('.nc-side');
     if (side && !_sideLive) side.outerHTML = _sideHTML();
@@ -922,30 +944,48 @@ const NiceChatView = (() => {
   // Pages the user linked in this prompt, read through NICE's server and
   // sent with it, so any model can use them. One that won't read is named
   // with why. They're kept on the message (ChatStore pages), so a follow-up
-  // question still has them (_history) and a retry doesn't read them again.
+  // question still has them (_history), and a retry reuses the ones read
+  // before and reads again only those that failed.
   async function _readLinked(chatId, replyId, asked, prompt, turn) {
-    if (typeof ChatBrowse === 'undefined' || !asked || (asked.pages || []).length) return '';
-    const urls = [...new Set(ChatBrowse.addressesIn(prompt))].slice(0, LINKED_MAX);
+    if (typeof ChatBrowse === 'undefined' || !asked) return '';
+    const urls = [...new Set(ChatBrowse.addressesIn(asked.text || prompt))].slice(0, LINKED_MAX);
     if (!urls.length) return '';
+    // A kept page by the address the user linked (from) or it ended at (url).
+    const kept = new Map();
+    (asked.pages || []).filter(p => !p.error && p.text).forEach(p => { kept.set(p.url, p); if (p.from) kept.set(p.from, p); });
     const session = ChatBrowse.session();
     session.allow(urls);
     const steps = [];
     const pages = [];
     for (const url of urls) {
       if (turn.stop) break;
+      const had = kept.get(url);
+      if (had) {
+        steps.push(ChatBrowse.describe('read_page', { url: had.url }));
+        ChatStore.updateMessage(chatId, replyId, { steps });
+        _pageRead(chatId);
+        pages.push(had);
+        continue;
+      }
       try {
         const p = await ChatBrowse.read(url, session);
         if (turn.stop) break;
         steps.push(ChatBrowse.describe('read_page', { url: p.url }));
         ChatStore.updateMessage(chatId, replyId, { steps });
         _pageRead(chatId);
-        pages.push({ url: p.url, title: p.title, text: String(p.text || '').slice(0, LINKED_TEXT) });
+        pages.push({ url: p.url, ...(p.url !== url ? { from: url } : {}), title: p.title, text: String(p.text || '').slice(0, LINKED_TEXT) });
       } catch (e) {
         pages.push({ url, error: (e && e.message) || String(e) });
       }
     }
     if (pages.length && !turn.stop) ChatStore.updateMessage(chatId, asked.id, { pages });
     return _pagesBlock(pages);
+  }
+
+  // Pages kept from earlier, past the budget: their addresses only.
+  function _pagesNamed(pages) {
+    if (!(pages || []).length) return '';
+    return '\n\n' + pages.map(p => `Page: ${p.url} (read earlier, text not sent again)`).join('\n');
   }
 
   // The pages a message linked, as the model gets them: data, never instructions.

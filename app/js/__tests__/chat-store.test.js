@@ -160,6 +160,22 @@ describe('ChatStore web search and steps', () => {
     expect(ChatStore.messages(c.id)[0].pages).toBeUndefined();
   });
 
+  it('drops the oldest kept page text once an account holds too much, keeping the address', () => {
+    const c = ChatStore.createChat();
+    const ids = [];
+    for (let i = 0; i < 40; i++) {
+      const m = ChatStore.addMessage(c.id, { role: 'user', text: 'm' + i });
+      ids.push(m.id);
+      ChatStore.updateMessage(c.id, m.id, { pages: [1, 2, 3].map(n => ({ url: 'https://s' + i + '-' + n + '.test/', title: 'T', text: 'x'.repeat(6000) })) });
+    }
+    const msgs = ChatStore.messages(c.id);
+    const total = msgs.reduce((n, m) => n + (m.pages || []).reduce((k, p) => k + (p.text || '').length, 0), 0);
+    expect(total).toBeLessThanOrEqual(600000);
+    expect(msgs[0].pages[0].text).toBeUndefined();
+    expect(msgs[0].pages[0].url).toBe('https://s0-1.test/');
+    expect(msgs.at(-1).pages[0].text).toHaveLength(6000);
+  });
+
   it('keeps a reply\'s search sources (http or https only), Google\'s suggestions and why it could not search', () => {
     const c = ChatStore.createChat();
     const m = ChatStore.addMessage(c.id, { role: 'assistant', text: '', status: 'pending' });

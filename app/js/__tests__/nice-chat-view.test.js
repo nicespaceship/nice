@@ -594,6 +594,45 @@ describe('NiceChatView web search', () => {
     await settle();
     expect(ChatBrowse.read).toHaveBeenCalledTimes(2);
     expect(calls.at(-1).prompt).toContain('Page: https://example.com/a');
+    // The retried reply still says what it read.
+    expect([...el.querySelectorAll('.nc-msg-assistant')].at(-1).querySelector('.nc-step').textContent.trim()).toBe('Read example.com');
+  });
+
+  it('reads a page again on a retry when it failed the first time', async () => {
+    let fail = true;
+    ChatBrowse.read = vi.fn(async (url) => { if (fail) throw new Error('Timed out'); return { url, title: 'Back', text: 'Now it reads' }; });
+    replies = [new Error('Offline')];
+    mount('/');
+    el.querySelector('#nc-browse').click();
+    type('Read https://flaky.test/a');
+    send();
+    await settle();
+    fail = false;
+    el.querySelector('[data-act="retry"]').click();
+    await settle();
+    expect(ChatBrowse.read).toHaveBeenCalledTimes(2);
+    expect(calls.at(-1).prompt).toContain('Now it reads');
+    expect(calls.at(-1).prompt).not.toContain('Timed out');
+  });
+
+  it('sends the full text of only the latest linked pages with later questions', async () => {
+    const c = ChatStore.createChat();
+    ChatStore.setChatBrowse(c.id, true);
+    const big = 'z'.repeat(5000);
+    for (const n of [1, 2, 3]) {
+      const u = ChatStore.addMessage(c.id, { role: 'user', text: 'Page ' + n });
+      ChatStore.updateMessage(c.id, u.id, { pages: [{ url: 'https://p' + n + '.test/', title: 'P' + n, text: 'text' + n + big }] });
+      ChatStore.addMessage(c.id, { role: 'assistant', text: 'ok ' + n });
+    }
+    mount('/chat/' + c.id, { id: c.id });
+    type('Compare them');
+    send();
+    await settle();
+    const sent = calls[0].opts.history.map(h => h.content).join('\n');
+    expect(sent).toContain('Page: https://p1.test/ (read earlier, text not sent again)');
+    expect(sent).not.toContain('text1');
+    expect(sent).toContain('text2');
+    expect(sent).toContain('text3');
   });
 
   it('opens a source in the Browser panel as page text, and leaves a modified click to the browser', async () => {
