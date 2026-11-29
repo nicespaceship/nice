@@ -861,8 +861,8 @@ const NICE = (() => {
     }
     // Back and forward walk this page's own history. With the Navigation
     // API they switch off where the next step would leave the app (the tab's
-    // first entry, or a page before it); without it they act like the
-    // browser's own.
+    // first entry, or a page before it); without it (older Safari and
+    // Firefox) they act like the browser's own, so Back can leave there.
     const backBtn = document.getElementById('app-nav-back');
     const fwdBtn = document.getElementById('app-nav-forward');
     const nav = window.navigation;
@@ -903,29 +903,36 @@ const NICE = (() => {
       if (rail) { left = r.right + 8; top = r.top + r.height / 2 - h / 2; }
       else { left = r.left + r.width / 2 - w / 2; top = r.bottom + 6; }
       left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
-      tip.style.left = Math.round(left) + 'px';
-      tip.style.top = Math.round(top) + 'px';
+      tip.style.setProperty('--tip-x', Math.round(left) + 'px');
+      tip.style.setProperty('--tip-y', Math.round(top) + 'px');
     };
     const hideTip = () => { tip.hidden = true; };
+    // Only the header's buttons, and Search on the rail (open,
+    // they show their own words). The Themes panel draws its own labels.
+    const tipTarget = (node) => {
+      const el = node && node.closest && node.closest('.side-header [data-tip], .side-actions [data-tip]');
+      if (!el) return null;
+      if (el.closest('.side-actions') && sidebar.classList.contains('open')) return null;
+      return el;
+    };
     sidebar.addEventListener('pointerover', (e) => {
-      const el = e.target.closest('[data-tip]');
-      if (el && e.pointerType === 'mouse' && sidebar.contains(el)) showTip(el);
+      const el = tipTarget(e.target);
+      if (el && e.pointerType === 'mouse') showTip(el);
     });
     sidebar.addEventListener('pointerout', (e) => {
-      const el = e.target.closest('[data-tip]');
+      const el = tipTarget(e.target);
       if (el && !el.contains(e.relatedTarget)) hideTip();
     });
     sidebar.addEventListener('focusin', (e) => {
-      const el = e.target.closest('[data-tip]');
+      const el = tipTarget(e.target);
       if (el && el.matches(':focus-visible')) showTip(el);
     });
     sidebar.addEventListener('focusout', hideTip);
     sidebar.addEventListener('click', hideTip);
     window.addEventListener('scroll', hideTip, true);
-    document.getElementById('side-new-chat')?.addEventListener('click', () => {
-      if (typeof NiceChatView !== 'undefined' && NiceChatView.newChat) NiceChatView.newChat(null);
-      else location.hash = '#/';
-    });
+    window.addEventListener('hashchange', hideTip);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+    new MutationObserver(hideTip).observe(sidebar, { attributes: true, attributeFilter: ['class'] });
     document.getElementById('side-search')?.addEventListener('click', () => {
       if (typeof CommandPalette !== 'undefined' && CommandPalette.open) CommandPalette.open();
     });

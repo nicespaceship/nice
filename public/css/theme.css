@@ -2279,7 +2279,7 @@ html:not([data-theme]),
 [data-theme="lcars"] .side-ship-row.menu-open .side-ship-more { background:rgba(0,0,0,.12); color:#000; }
 [data-theme="lcars"] .side-link .side-link-label { margin-left:0; }
 
-/* Clear the elbow under the header: New chat and Search come first in
+/* Clear the elbow under the header: Search comes first in
    NICE, the project list in the other modes. */
 [data-theme="lcars"] .app-sidebar.open .side-ships,
 [data-theme="lcars"] .app-sidebar.open .side-actions { padding-top:28px; }

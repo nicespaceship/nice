@@ -77,7 +77,7 @@ test.describe('Smoke Tests', () => {
     await expect(page.locator('#app-mode-code')).toHaveAttribute('data-tip', 'Code');
     await expect(page.locator('#app-nav-back')).toBeVisible();
     await expect(page.locator('#app-nav-forward')).toBeVisible();
-    await expect(page.locator('#side-new-chat')).toBeVisible();
+    await expect(page.locator('#side-search')).toBeVisible();
     await expect(page.locator('#app-mode-code')).toBeVisible();
     await expect(page.locator('.side-primary')).toHaveCount(0);
     await expect(page.locator('#side-ships')).toBeAttached();
