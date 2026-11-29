@@ -514,11 +514,30 @@ const NiceChatView = (() => {
     const thread = _el.querySelector('#nc-thread');
     if (!chat || !inner || !thread) { _paint(); return; }
     const atEnd = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
-    inner.innerHTML = ChatStore.messages(chat.id).map(m => _msgHTML(chat, m)).join('');
+    _patchMessages(inner, chat);
     const title = _el.querySelector('.nc-title');
     if (title) title.textContent = chat.title || 'New chat';
     _paintSend(chat);
     if (atEnd) _scrollToEnd();
+  }
+
+  // Redraws only the messages that changed, so a reply's Search suggestions
+  // frame doesn't reload (and flicker) each time another message arrives.
+  const _drawn = new WeakMap(); // message node → the HTML it was drawn from
+  function _patchMessages(inner, chat) {
+    const msgs = ChatStore.messages(chat.id);
+    msgs.forEach((m, i) => {
+      const html = _msgHTML(chat, m);
+      const cur = inner.children[i];
+      if (cur && cur.dataset.id === m.id && _drawn.get(cur) === html) return;
+      const t = document.createElement('template');
+      t.innerHTML = html;
+      const node = t.content.firstElementChild;
+      _drawn.set(node, html);
+      if (cur && cur.dataset.id === m.id) cur.replaceWith(node);
+      else inner.insertBefore(node, cur || null);
+    });
+    while (inner.children.length > msgs.length) inner.lastElementChild.remove();
   }
 
   function _paintSend(chat) {

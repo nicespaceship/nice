@@ -484,6 +484,25 @@ describe('NiceChatView web search', () => {
     expect(el.querySelector('.nc-msg-assistant .chips')).toBeNull();
   });
 
+  it('keeps a reply\'s suggestions frame in place while the next message arrives', async () => {
+    mount('/');
+    el.querySelector('#nc-browse').click();
+    replies = [{ text: 'Answer', done: true, search: { citations: [], suggestions: '<div>chips</div>' } }];
+    type('Cats?');
+    send();
+    await settle();
+    const frame = el.querySelector('iframe.nc-suggest');
+    release = 'hold';
+    type('More?');
+    send();
+    await settle();
+    expect(el.querySelectorAll('.nc-msg')).toHaveLength(4);
+    expect(el.querySelector('iframe.nc-suggest')).toBe(frame);
+    release();
+    await settle();
+    expect(el.querySelector('iframe.nc-suggest')).toBe(frame);
+  });
+
   it('says why the web wasn\'t searched', async () => {
     mount('/');
     el.querySelector('#nc-browse').click();
