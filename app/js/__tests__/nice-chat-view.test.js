@@ -515,7 +515,7 @@ describe('NiceChatView web search', () => {
   });
 
   it('a model that can\'t search answers from what it knows, and says so', async () => {
-    const c = ChatStore.createChat({ model: 'grok-4-3' });
+    const c = ChatStore.createChat({ model: 'nemotron-3-super' });
     ChatStore.setChatBrowse(c.id, true);
     mount('/chat/' + c.id, { id: c.id });
     expect(el.querySelector('#nc-browse').title).toContain('can\'t search');
