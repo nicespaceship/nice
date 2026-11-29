@@ -1,6 +1,7 @@
 # NICE™ — Project Guide
 
 ## Branding
+- **La Forge** = the app (renamed 2026-11-28; laforgeos.com, "OS" for open source). Its two parts keep their names: **NICE** (the chat, and the assistant: "Ask NICE…") and **Code**. Page titles, sign-in, logos, favicons, app icons, the manifest, the desktop window and product sentences say La Forge. "NICE Auto", the NICE theme names and the billing plan names ("NICE Pro", the add-ons, which must match Stripe's product names) still say NICE. The mark is the forged cube (`assets/laforge/`, `#icon-laforge` in `app/index.html`); the wordmark is Geist SemiBold. Never reference Star Trek in public copy: "La Forge" is French for "the forge". Identifiers, routes, localStorage keys, the `NICE` global and the desktop `productName` (it names the data folder that holds saved keys) keep "nice".
 - **NICE** = Neural Intelligence Command Engine (the product)
 - **NICE SPACESHIP** = the company (all caps)
 - Product domain: `nicespaceship.ai`
