@@ -36,13 +36,15 @@
      The 12 entries below match TokenConfig.MODELS (which is the
      SSOT for pool + weight). This catalog adds presentation-only
      fields like provider, speed, quality, and description copy.
-     Capability flags drive prompt-panel attachment gating. */
+     Capability flags drive prompt-panel attachment gating; `search`
+     marks a model whose provider can search the web for it (nice-ai's
+     SEARCH_PROVIDERS). */
   const MODEL_CATALOG = [
     // 2026-11-28 lineup: ids stay so saved chats, agents and settings keep
     // working; nice-ai's *_MODEL_MAP sends each to the model named here.
     // `was` keeps the old names, which saved replies carry as their label.
     // ── Free tier (Gemini 3.5 Flash-Lite, included for everyone)
-    { id: 'gemini-2-5-flash', name: 'Gemini 3.5 Flash-Lite', provider: 'Google', speed: 'fastest', quality: 'good',     desc: 'High-volume scaling. Best-in-class economics. Always free.', icon: 'circle', vision: true,  pdf: true,  audio: true,  video: true, was: ['Gemini 2.5 Flash'] },
+    { id: 'gemini-2-5-flash', name: 'Gemini 3.5 Flash-Lite', provider: 'Google', speed: 'fastest', quality: 'good',     desc: 'High-volume scaling. Best-in-class economics. Always free.', icon: 'circle', vision: true,  pdf: true,  audio: true,  video: true, search: true, was: ['Gemini 2.5 Flash'] },
 
     // ── Standard pool (Pro)
     { id: 'gpt-5-mini',       name: 'GPT-6 Luna',        provider: 'OpenAI',    speed: 'fast',    quality: 'good',      desc: 'Low-cost, reliable general intelligence. 1M context.',        icon: 'circle', vision: true,  pdf: false, audio: false, video: false, was: ['GPT-5 mini'] },
@@ -50,24 +52,24 @@
     // llama-4-scout on 2026-06-17 and recommends this as the migration
     // target. Open-weights OpenAI model served on Groq hardware with the
     // GROQ_API_KEY; vision stays false (no image support on this host).
-    { id: 'gpt-oss-120b',     name: 'GPT-OSS 120B',      provider: 'OpenAI',    speed: 'fastest', quality: 'good',      desc: 'Open-weights frontier reasoning on Groq silicon. 128K context.',     icon: 'circle', vision: false, pdf: false, audio: false, video: false },
+    { id: 'gpt-oss-120b',     name: 'GPT-OSS 120B',      provider: 'OpenAI',    speed: 'fastest', quality: 'good',      desc: 'Open-weights frontier reasoning on Groq silicon. 128K context.',     icon: 'circle', vision: false, pdf: false, audio: false, video: false, search: true },
     // xAI supports vision upstream, but it is not smoke-tested through
     // nice-ai's OpenAI-compat translator yet; flip once verified.
     { id: 'grok-4-3',         name: 'Grok 4.7',          provider: 'xAI',       speed: 'fast',    quality: 'excellent', desc: '1M token context and always-on reasoning. Real-time research.',      icon: 'circle', vision: false, pdf: false, audio: false, video: false, was: ['Grok 4.3'] },
-    { id: 'deepseek-v4-flash', name: 'DeepSeek V4.1 Flash', provider: 'DeepSeek',  speed: 'fast',    quality: 'excellent', desc: 'Frontier open-source intelligence at commodity prices. 1M context.', icon: 'circle', vision: false, pdf: false, audio: false, video: false, was: ['DeepSeek V4 Flash'] },
+    { id: 'deepseek-v4-flash', name: 'DeepSeek V4.1 Flash', provider: 'DeepSeek',  speed: 'fast',    quality: 'excellent', desc: 'Frontier open-source intelligence at commodity prices. 1M context.', icon: 'circle', vision: false, pdf: false, audio: false, video: false, search: true, was: ['DeepSeek V4 Flash'] },
     // Kimi supports visual input upstream, but the image passthrough is
     // not smoke-tested through nice-ai yet. Flip vision once verified.
     { id: 'kimi-k2-6',        name: 'Kimi K3.1 Pro',     provider: 'Moonshot AI', speed: 'slow',   quality: 'excellent', desc: 'Agentic open-source model built for long-horizon tool work.',        icon: 'circle', vision: false, pdf: false, audio: false, video: false, was: ['Kimi K2.6'] },
     { id: 'nemotron-3-super', name: 'Nemotron 3.5 Super', provider: 'NVIDIA',    speed: 'fast',    quality: 'good',      desc: 'Efficient open reasoning. 120B parameters, 12B active per pass.',    icon: 'circle', vision: false, pdf: false, audio: false, video: false },
 
     // ── Claude pool (Claude add-on)
-    { id: 'claude-4-6-sonnet', name: 'Claude Sonnet 5.5', provider: 'Anthropic', speed: 'fast',    quality: 'excellent', desc: 'Best balance of speed, cost, and intelligence. Production default.', icon: 'circle', vision: true,  pdf: true,  audio: false, video: false, was: ['Claude 4.6 Sonnet'] },
-    { id: 'claude-4-7-opus',   name: 'Claude Opus 5.5',   provider: 'Anthropic', speed: 'slow',    quality: 'best',      desc: 'Expert writing and nuanced synthesis. Premium flagship.',            icon: 'circle', vision: true,  pdf: true,  audio: false, video: false, was: ['Claude 4.7 Opus'] },
+    { id: 'claude-4-6-sonnet', name: 'Claude Sonnet 5.5', provider: 'Anthropic', speed: 'fast',    quality: 'excellent', desc: 'Best balance of speed, cost, and intelligence. Production default.', icon: 'circle', vision: true,  pdf: true,  audio: false, video: false, search: true, was: ['Claude 4.6 Sonnet'] },
+    { id: 'claude-4-7-opus',   name: 'Claude Opus 5.5',   provider: 'Anthropic', speed: 'slow',    quality: 'best',      desc: 'Expert writing and nuanced synthesis. Premium flagship.',            icon: 'circle', vision: true,  pdf: true,  audio: false, video: false, search: true, was: ['Claude 4.7 Opus'] },
 
     // ── Premium pool (Premium add-on)
     { id: 'gpt-5-4-pro',      name: 'GPT-6.2 Astra',     provider: 'OpenAI',    speed: 'medium',  quality: 'best',      desc: 'Complex reasoning and coding, multimodal. OpenAI\'s flagship.',           icon: 'circle', vision: true,  pdf: false, audio: false, video: false, was: ['GPT-5.4 Pro'] },
     { id: 'openai-o3',        name: 'GPT-6.2 Sol',       provider: 'OpenAI',    speed: 'medium',  quality: 'best',      desc: 'Frontier reasoning and STEM solving at a working price.',       icon: 'circle', vision: true,  pdf: false, audio: false, video: false, was: ['OpenAI o3'] },
-    { id: 'gemini-2-5-pro',   name: 'Gemini 4 Carbon',   provider: 'Google',    speed: 'medium',  quality: 'excellent', desc: 'Native multimodal synthesis. 1M+ token context window.',             icon: 'circle', vision: true,  pdf: true,  audio: true,  video: true, was: ['Gemini 2.5 Pro'] },
+    { id: 'gemini-2-5-pro',   name: 'Gemini 4 Carbon',   provider: 'Google',    speed: 'medium',  quality: 'excellent', desc: 'Native multimodal synthesis. 1M+ token context window.',             icon: 'circle', vision: true,  pdf: true,  audio: true,  video: true, search: true, was: ['Gemini 2.5 Pro'] },
   ];
 
   function getById(id) {

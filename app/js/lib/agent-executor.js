@@ -338,7 +338,8 @@ const AgentExecutor = (() => {
       let llmResponse;
       try {
         llmResponse = await _callLLM(
-          agentBlueprint, systemPrompt, conversationMessages, spaceshipId, toolsSchema
+          agentBlueprint, systemPrompt, conversationMessages, spaceshipId, toolsSchema,
+          { webSearch: !!(opts && opts.webSearch) }
         );
       } catch (err) {
         if (stopped()) return { finalAnswer: null, stepsUsed: stepIdx, stopped: true };
@@ -587,7 +588,7 @@ const AgentExecutor = (() => {
       steps.push(step);
       if (onStep) onStep(step);
 
-      return { finalAnswer, stepsUsed: stepIdx };
+      return { finalAnswer, stepsUsed: stepIdx, ...(llmResponse.search ? { search: llmResponse.search } : {}) };
     }
 
     return { finalAnswer: null, stepsUsed: maxSteps, maxStepsReached: true };
@@ -909,7 +910,7 @@ const AgentExecutor = (() => {
      LLMConfig.fallbackChain in capability order, capped at MAX_FALLBACKS.
      Tool count is capped per-provider on every call (primary + each
      fallback) since the fallback chain can cross provider families. */
-  async function _callLLM(blueprint, systemPrompt, messages, spaceshipId, toolsSchema) {
+  async function _callLLM(blueprint, systemPrompt, messages, spaceshipId, toolsSchema, callOpts) {
     // A model on the user's own key (desktop app) is called as given: no
     // plan check, no NICE fallback chain, no nice-ai.
     const engine = blueprint && blueprint.config && blueprint.config.llm_engine;
@@ -940,6 +941,8 @@ const AgentExecutor = (() => {
       // Gemini Flash inside nice-ai and surface a toast. Without this, the
       // catalog's llm_engine would 402 every dispatch for non-subscribers.
       ...(ownKey ? {} : { auto_downgrade: true }),
+      // The model searches the web with its own provider's tool (nice-ai).
+      ...(!ownKey && callOpts && callOpts.webSearch ? { web_search: true } : {}),
     };
     if (Array.isArray(toolsSchema) && toolsSchema.length > 0) {
       // noTools models (tool passthrough unverified through nice-ai's
@@ -1016,11 +1019,20 @@ const AgentExecutor = (() => {
         : Math.floor(JSON.stringify(rawContent).length / 4);
       _activityTokens = tokensUsed;
 
+      // A reply that was asked to search: the pages it cited, Google's
+      // Search suggestions, and why it couldn't search if it couldn't.
+      const search = requestBody.web_search ? {
+        citations: Array.isArray(data.citations) ? data.citations : [],
+        ...(typeof data.search_suggestions === 'string' ? { suggestions: data.search_suggestions } : {}),
+        ...(data.web_search && data.web_search.note ? { note: String(data.web_search.note) } : {}),
+      } : null;
+
       return {
         content:    rawContent,
         stopReason: data.stop_reason || 'end_turn',
         model:      data.model || llmConfig.model,
         tokensUsed,
+        ...(search ? { search } : {}),
       };
     } finally {
       if (_activity) _activity.end({ totalTokens: _activityTokens });
@@ -1243,6 +1255,9 @@ const AgentExecutor = (() => {
    *   - spaceshipId: string
    *   - onStep: function(step) callback per step
    *   - toolContext: passed to every tool call as ctx.toolContext (a reply's own state, e.g. ChatBrowse's session)
+   *   - webSearch: the model searches the web with its own provider's tool
+   *     (NICE's models; nice-ai's web_search). The turn result then carries
+   *     `search`: { citations, suggestions?, note? }
    *   - onTurn: function(turnResult) callback per turn
    *   - approvalMode: 'review' | 'autonomous' (gates side-effect tools)
    *   - onApprovalNeeded: ({tool, input, thought, stepIndex}) => Promise<bool>
@@ -1402,7 +1417,7 @@ const AgentExecutor = (() => {
           steps_used: loop.stepsUsed,
           total_tokens: tokensRef.value,
         });
-        const turnResult = { text: loop.finalAnswer, steps, done: true, totalTokens, duration: Date.now() - startMs };
+        const turnResult = { text: loop.finalAnswer, steps, done: true, totalTokens, duration: Date.now() - startMs, ...(loop.search ? { search: loop.search } : {}) };
         if (opts.onTurn) opts.onTurn(turnResult);
         return turnResult;
       }

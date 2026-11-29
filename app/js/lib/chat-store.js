@@ -195,7 +195,18 @@ const ChatStore = (() => {
     ...(s && typeof s.url === 'string' && /^https?:\/\//i.test(s.url) ? { url: s.url.slice(0, 2000) } : {}),
   }));
 
-  // Only a reply's text, status, model and steps change after it is written.
+  // The pages a reply's web search cited: { url, title }, http(s) only.
+  const SOURCES_MAX = 12;
+  const _sources = (list) => (Array.isArray(list) ? list : [])
+    .filter(c => c && typeof c.url === 'string' && /^https?:\/\//i.test(c.url))
+    .slice(0, SOURCES_MAX)
+    .map(c => ({ url: c.url.slice(0, 2000), title: _clean(c.title, 200) }));
+  // Google's Search suggestions for a grounded reply: its own HTML, which
+  // the chat shows only in a sandboxed frame.
+  const SUGGEST_MAX = 50000;
+
+  // Only a reply's text, status, model, steps and search results change
+  // after it is written.
   function updateMessage(chatId, id, patch) {
     const data = _read();
     const m = (data.messages[chatId] || []).find(x => x.id === id);
@@ -204,6 +215,12 @@ const ChatStore = (() => {
     if ('model' in patch) m.model = patch.model || null;
     if ('status' in patch) { if (patch.status) m.status = patch.status; else delete m.status; }
     if ('steps' in patch) { const st = _steps(patch.steps); if (st.length) m.steps = st; else delete m.steps; }
+    if ('sources' in patch) { const so = _sources(patch.sources); if (so.length) m.sources = so; else delete m.sources; }
+    if ('suggest' in patch) {
+      if (typeof patch.suggest === 'string' && patch.suggest && patch.suggest.length <= SUGGEST_MAX) m.suggest = patch.suggest;
+      else delete m.suggest;
+    }
+    if ('searchNote' in patch) { if (patch.searchNote) m.searchNote = String(patch.searchNote).slice(0, 20); else delete m.searchNote; }
     _write(data, { type: 'message', chatId, id });
     return m;
   }

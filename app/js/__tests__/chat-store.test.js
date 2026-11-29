@@ -141,4 +141,22 @@ describe('ChatStore web search and steps', () => {
     ChatStore.updateMessage(c.id, m.id, { steps: [] });
     expect(ChatStore.messages(c.id)[0].steps).toBeUndefined();
   });
+
+  it('keeps a reply\'s search sources (http or https only), Google\'s suggestions and why it could not search', () => {
+    const c = ChatStore.createChat();
+    const m = ChatStore.addMessage(c.id, { role: 'assistant', text: '', status: 'pending' });
+    ChatStore.updateMessage(c.id, m.id, {
+      sources: [{ url: 'https://a.test/', title: '  A  page ' }, { url: 'javascript:alert(1)', title: 'x' }, { title: 'no url' }],
+      suggest: '<div>chips</div>', searchNote: 'limit',
+    });
+    const saved = ChatStore.messages(c.id)[0];
+    expect(saved.sources).toEqual([{ url: 'https://a.test/', title: 'A page' }]);
+    expect(saved.suggest).toBe('<div>chips</div>');
+    expect(saved.searchNote).toBe('limit');
+    ChatStore.updateMessage(c.id, m.id, { sources: [], suggest: null, searchNote: null });
+    const cleared = ChatStore.messages(c.id)[0];
+    expect(cleared.sources).toBeUndefined();
+    expect(cleared.suggest).toBeUndefined();
+    expect(cleared.searchNote).toBeUndefined();
+  });
 });
