@@ -98,7 +98,12 @@ const ChatBrowse = (() => {
     const query = String(raw == null ? '' : raw).trim();
     if (!query) throw new Error('Give something to search for.');
     if (typeof BrowserTools === 'undefined' || !BrowserTools.search) throw new Error('Web search is not loaded. Reload the app and try again.');
-    const { results } = await BrowserTools.search(query);
+    let results;
+    try { ({ results } = await BrowserTools.search(query)); }
+    catch (e) {
+      // Unavailable, rate limited or not set up: searching again won't help.
+      throw new Error(((e && e.message) || 'Web search failed.') + ' Do not search again in this reply: answer from what you know and say the web could not be searched, or read a page the user gave.');
+    }
     const list = (results || []).filter(r => r && /^https?:\/\//i.test(String(r.url || ''))).slice(0, RESULTS_MAX).map(r => ({
       title: String(r.title || '').slice(0, 300),
       url: String(r.url),

@@ -117,3 +117,21 @@ describe('ChatBrowse sessions', () => {
     expect([...a.allowed].some(h => h.endsWith('/undefined'))).toBe(false);
   });
 });
+
+describe('BrowserTools.search', () => {
+  it('asks the server to search with the user\'s session, and passes on its reason', async () => {
+    vi.resetModules();
+    const { loadModule: load } = await import('./helpers/view-harness.js');
+    load('lib/browser-tools.js');
+    globalThis.SB = { client: { supabaseUrl: 'https://sb.test', auth: { getSession: async () => ({ data: { session: { access_token: 'tok' } } }) } } };
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ query: 'cats', results: [{ title: 'T', url: 'https://t.test/', description: 'd' }] }) }));
+    globalThis.fetch = fetchMock;
+    const r = await window.BrowserTools.search('cats');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://sb.test/functions/v1/browser-proxy');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ search: 'cats' });
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer tok');
+    expect(r.results).toHaveLength(1);
+    globalThis.fetch = vi.fn(async () => ({ ok: false, status: 429, json: async () => ({ error: 'You\'ve reached the web search limit for now. Try again later.' }) }));
+    await expect(window.BrowserTools.search('cats')).rejects.toThrow('web search limit');
+  });
+});
