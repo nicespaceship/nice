@@ -244,17 +244,18 @@
 
 <!-- ═══ SIDEBAR (Full-height, Claude/ChatGPT style) ═══ -->
 <aside class="app-sidebar" id="app-sidebar" role="navigation" aria-label="Main navigation">
-  <!-- Sidebar header: the open / close toggle on the left, the NICE / Code /
-       Blueprints switch on the right. Collapsed, only the toggle shows. Themes
+  <!-- Sidebar header: the open / close toggle on the left, the NICE / Code
+       switch on the right. Blueprints is off the switch while it is reworked
+       (Ben, 2026-11-28); the account menu still opens it, and its pages keep
+       their own sidebar. Collapsed, only the toggle shows. Themes
        (#btn-hud, in the account menu) opens the HUD panel above the footer. -->
   <div class="side-header">
     <button type="button" class="side-theme-btn" id="app-sidebar-toggle" aria-controls="app-sidebar" aria-expanded="true" aria-label="Close sidebar" title="Close sidebar">
       <svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-collapse"/></svg>
     </button>
-    <div class="app-mode" role="group" aria-label="Switch between NICE, Code and Blueprints">
+    <div class="app-mode" role="group" aria-label="Switch between NICE and Code">
       <a href="#/" class="app-mode-btn is-on" data-home-link data-mode="nice">NICE</a>
       <a href="#/code" class="app-mode-btn" id="app-mode-code" data-mode="code">Code</a>
-      <a href="#/blueprints/home" class="app-mode-btn" id="app-mode-blueprints" data-mode="blueprints">Blueprints</a>
     </div>
   </div>
 

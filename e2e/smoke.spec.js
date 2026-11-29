@@ -549,15 +549,16 @@ test.describe('Dashboard', () => {
     await page.locator('#side-ship-menu').getByRole('menuitem', { name: 'Delete' }).click();
     await page.waitForFunction(() => location.hash === '#/');
     await expect(page.locator('#side-ships .side-chat')).toHaveCount(0);
-    // Blueprints switches the sidebar to the spaceships and opens their Home.
-    await page.locator('#app-mode-blueprints').click();
-    await page.waitForFunction(() => location.hash === '#/blueprints/home');
-    await expect(page.locator('#app-mode-blueprints')).toHaveClass(/\bis-on\b/);
+    // The switch holds NICE and Code only; a Blueprints page still shows the
+    // spaceships in the sidebar, and lights neither button.
+    await expect(page.locator('.app-mode .app-mode-btn')).toHaveText(['NICE', 'Code']);
+    await navigateTo(page, '#/blueprints/home', 'Home');
     await expect(page.locator('#side-ships .side-group')).toHaveCount(0);
     await expect(page.locator('#side-ships .side-ship-new')).toBeVisible();
+    await expect(page.locator('.app-mode .app-mode-btn.is-on')).toHaveCount(0);
     // Settings keeps the mode it was opened from.
     await navigateTo(page, '#/settings', 'Settings');
-    await expect(page.locator('#app-mode-blueprints')).toHaveClass(/\bis-on\b/);
+    await expect(page.locator('#side-ships .side-ship-new')).toBeVisible();
     await page.evaluate(() => { Theme.set('nice'); });
     expect(errors).toEqual([]);
   });

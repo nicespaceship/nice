@@ -1221,7 +1221,7 @@ h4 { font-size: var(--text-base); font-weight: var(--fw-medium); line-height: va
   .app-sidebar:not(.open) .app-mode { display:none; }
   .app-sidebar:not(.open) #app-sidebar-toggle .icon { transform:scaleX(-1); }
 }
-/* NICE / Code / Blueprints switch */
+/* NICE / Code switch */
 .app-mode {
   display:inline-flex; align-items:center; gap:2px; padding:3px;
   border-radius:10px; background:var(--surface2, var(--surface));
