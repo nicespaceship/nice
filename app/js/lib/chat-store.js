@@ -205,8 +205,20 @@ const ChatStore = (() => {
   // the chat shows only in a sandboxed frame.
   const SUGGEST_MAX = 20000;
 
-  // Only a reply's text, status, model, steps and search results change
-  // after it is written.
+  // The pages a user's message linked, as read for it: { url, title, text }
+  // or { url, error }. Kept so a follow-up question still has them; text
+  // is cut to what was sent with the prompt.
+  const PAGES_MAX = 3;
+  const PAGE_TEXT_MAX = 6000;
+  const _pages = (list) => (Array.isArray(list) ? list : [])
+    .filter(p => p && typeof p.url === 'string' && /^https?:\/\//i.test(p.url))
+    .slice(0, PAGES_MAX)
+    .map(p => p.error
+      ? { url: p.url.slice(0, 2000), error: _clean(p.error, 300) }
+      : { url: p.url.slice(0, 2000), title: _clean(p.title, 200), text: String(p.text == null ? '' : p.text).slice(0, PAGE_TEXT_MAX) });
+
+  // Only a reply's text, status, model, steps and search results, and the
+  // pages a user's message linked, change after it is written.
   function updateMessage(chatId, id, patch) {
     const data = _read();
     const m = (data.messages[chatId] || []).find(x => x.id === id);
@@ -220,6 +232,7 @@ const ChatStore = (() => {
       if (typeof patch.suggest === 'string' && patch.suggest && patch.suggest.length <= SUGGEST_MAX) m.suggest = patch.suggest;
       else delete m.suggest;
     }
+    if ('pages' in patch) { const pg = _pages(patch.pages); if (pg.length) m.pages = pg; else delete m.pages; }
     if ('searchNote' in patch) { if (patch.searchNote) m.searchNote = String(patch.searchNote).slice(0, 20); else delete m.searchNote; }
     _write(data, { type: 'message', chatId, id });
     return m;

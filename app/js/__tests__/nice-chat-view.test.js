@@ -570,6 +570,69 @@ describe('NiceChatView web search', () => {
     expect([...el.querySelectorAll('.nc-step')].map(s => s.textContent.trim())).toEqual(['Read example.com']);
   });
 
+  it('keeps the pages a message linked for follow-up questions, and doesn\'t read them again on a retry', async () => {
+    mount('/');
+    el.querySelector('#nc-browse').click();
+    type('Summarize https://example.com/a');
+    send();
+    await settle();
+    const chatId = ChatStore.chats()[0].id;
+    const asked = ChatStore.messages(chatId).find(m => m.role === 'user');
+    expect(asked.pages).toEqual([{ url: 'https://example.com/a', title: 'Example <i>page</i>', text: 'Para one\n\nPara <b>two</b>' }]);
+    type('And the second paragraph?');
+    send();
+    await settle();
+    const firstTurn = calls[1].opts.history.find(h => h.role === 'user');
+    expect(firstTurn.content).toContain('Page: https://example.com/a');
+    expect(firstTurn.content).toContain(ChatBrowse.NOTE);
+    expect(ChatBrowse.read).toHaveBeenCalledTimes(1);
+    replies = [new Error('Model down')];
+    type('Summarize https://example.com/a again');
+    send();
+    await settle();
+    el.querySelector('[data-act="retry"]').click();
+    await settle();
+    expect(ChatBrowse.read).toHaveBeenCalledTimes(2);
+    expect(calls.at(-1).prompt).toContain('Page: https://example.com/a');
+  });
+
+  it('opens a source in the Browser panel as page text, and leaves a modified click to the browser', async () => {
+    mount('/');
+    el.querySelector('#nc-browse').click();
+    const read = new Map();
+    ChatBrowse.read = vi.fn(async (url) => { const p = { url, title: 'Cats <i>page</i>', text: 'Meow' }; read.set(url, p); return p; });
+    ChatBrowse.page = (url) => read.get(url) || null;
+    replies = [{ text: 'Answer', done: true, search: { citations: [{ url: 'https://cats.test/a', title: 'A' }] } }];
+    type('Cats?');
+    send();
+    await settle();
+    const link = el.querySelector('.nc-sources-list a');
+    const modified = new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true });
+    link.dispatchEvent(modified);
+    expect(modified.defaultPrevented).toBe(false);
+    expect(el.querySelector('.nc-side')).toBeNull();
+    const plain = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    el.querySelector('.nc-sources-list a').dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(true);
+    expect(el.querySelector('.nc-side .nc-working').textContent).toContain('Reading');
+    await settle();
+    expect(ChatBrowse.read).toHaveBeenCalledWith('https://cats.test/a', lastSession);
+    expect(el.querySelector('.nc-reader-title').textContent).toBe('Cats <i>page</i>');
+    expect(el.querySelector('.nc-reader i')).toBeNull();
+  });
+
+  it('says when a source couldn\'t be read', async () => {
+    mount('/');
+    el.querySelector('#nc-browse').click();
+    replies = [{ text: 'Answer', done: true, search: { citations: [{ url: 'https://broken.test/x', title: 'B' }] } }];
+    type('Cats?');
+    send();
+    await settle();
+    el.querySelector('.nc-sources-list a').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await settle();
+    expect(el.querySelector('.nc-side .nc-note').textContent).toContain('That page did not answer.');
+  });
+
   it('reads nothing when web search is off', async () => {
     mount('/');
     type('Summarize https://example.com/a');
@@ -609,6 +672,19 @@ describe('NiceChatView Browser panel in the desktop app', () => {
     };
   });
   afterEach(() => { delete globalThis.BrowserPanel; delete globalThis.ChatBrowse; });
+
+  it('opens a source the user clicks in the shared browser', async () => {
+    mount('/');
+    el.querySelector('#nc-browse').click();
+    replies = [{ text: 'Answer', done: true, search: { citations: [{ url: 'https://example.com/s', title: 'S' }] } }];
+    type('Cats?');
+    send();
+    await settle();
+    el.querySelector('.nc-sources-list a').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(BrowserPanel.open).toHaveBeenCalledWith('https://example.com/s');
+    expect(BrowserPanel.mount).toHaveBeenCalled();
+    expect(ChatBrowse.read).not.toHaveBeenCalled();
+  });
 
   it('opens the page in the browser only when the user asks, and hides it again for the page text', async () => {
     mount('/');

@@ -142,6 +142,24 @@ describe('ChatStore web search and steps', () => {
     expect(ChatStore.messages(c.id)[0].steps).toBeUndefined();
   });
 
+  it('keeps the pages a message linked, http(s) only, three at most, their text cut', () => {
+    const c = ChatStore.createChat();
+    const m = ChatStore.addMessage(c.id, { role: 'user', text: 'Read these' });
+    ChatStore.updateMessage(c.id, m.id, { pages: [
+      { url: 'https://a.test/', title: ' A ', text: 'x'.repeat(7000) },
+      { url: 'https://b.test/', error: 'Timed out' },
+      { url: 'javascript:alert(1)', title: 'bad', text: 'y' },
+      { url: 'https://c.test/', title: 'C', text: 'c' }, { url: 'https://d.test/', title: 'D', text: 'd' },
+    ] });
+    const pages = ChatStore.messages(c.id)[0].pages;
+    expect(pages.map(p => p.url)).toEqual(['https://a.test/', 'https://b.test/', 'https://c.test/']);
+    expect(pages[0]).toMatchObject({ title: 'A' });
+    expect(pages[0].text).toHaveLength(6000);
+    expect(pages[1]).toEqual({ url: 'https://b.test/', error: 'Timed out' });
+    ChatStore.updateMessage(c.id, m.id, { pages: [] });
+    expect(ChatStore.messages(c.id)[0].pages).toBeUndefined();
+  });
+
   it('keeps a reply\'s search sources (http or https only), Google\'s suggestions and why it could not search', () => {
     const c = ChatStore.createChat();
     const m = ChatStore.addMessage(c.id, { role: 'assistant', text: '', status: 'pending' });
