@@ -32,6 +32,10 @@ jobs:
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      # Pinned: CLI 3.x points `migration list` and `db push` at a local stack
+      # unless given --remote, and rejects config.toml's [inbucket]. Move to
+      # 3.x deliberately, with --remote on every command.
+      SUPABASE_CLI: supabase@2.122.1
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -39,10 +43,10 @@ jobs:
           node-version: '20'
 
       - name: Link Supabase project
-        run: npx --yes supabase link --project-ref zacllshbgmnwsmliteqx
+        run: npx --yes $SUPABASE_CLI link --project-ref zacllshbgmnwsmliteqx
 
       - name: List migration state (pre-push)
-        run: npx --yes supabase migration list
+        run: npx --yes $SUPABASE_CLI migration list
 
       - name: Push pending migrations
         # `--include-all` applies every local migration not in remote, not just
@@ -53,8 +57,8 @@ jobs:
         # 15s before #547 (...040000 + ...060000); the ...040000 file was
         # skipped and had to be applied manually via MCP + a schema_migrations
         # row INSERT.
-        run: npx --yes supabase db push --include-all --yes
+        run: npx --yes $SUPABASE_CLI db push --include-all --yes
 
       - name: List migration state (post-push)
         if: always()
-        run: npx --yes supabase migration list
+        run: npx --yes $SUPABASE_CLI migration list
