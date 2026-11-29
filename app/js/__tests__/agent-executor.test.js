@@ -494,6 +494,37 @@ describe('AgentExecutor', () => {
       expect(req.tools[0].parameters).toEqual({ type: 'object', properties: { query: { type: 'string' } } });
     });
 
+    it('asks nice-ai to search with webSearch, and hands back what the search found', async () => {
+      _scriptedResponses.push({
+        content: [{ type: 'text', text: 'It rained.' }], stop_reason: 'end_turn', usage: { input_tokens: 4, output_tokens: 2 },
+        citations: [{ url: 'https://w.test/', title: 'Weather' }], search_suggestions: '<div>chips</div>',
+      });
+      const controller = AgentExecutor.converse(
+        { id: null, name: 'NICE', config: { system_prompt: 'Be brief.' } },
+        { tools: [], maxSteps: 1, webSearch: true },
+      );
+      const r = await controller.send('Weather?');
+      expect(_capturedRequests[0].web_search).toBe(true);
+      expect(_capturedRequests[0].tools).toBeUndefined();
+      expect(r.text).toBe('It rained.');
+      expect(r.search).toEqual({ citations: [{ url: 'https://w.test/', title: 'Weather' }], suggestions: '<div>chips</div>' });
+    });
+
+    it('passes on why the model could not search', async () => {
+      _scriptedResponses.push({ content: 'From memory.', stop_reason: 'end_turn', web_search: { note: 'unsupported' } });
+      const controller = AgentExecutor.converse({ id: null, name: 'NICE', config: {} }, { tools: [], maxSteps: 1, webSearch: true });
+      const r = await controller.send('News?');
+      expect(r.search).toEqual({ citations: [], note: 'unsupported' });
+    });
+
+    it('sends no search switch without webSearch', async () => {
+      _scriptedResponses.push({ content: 'Hi.', stop_reason: 'end_turn' });
+      const controller = AgentExecutor.converse({ id: null, name: 'NICE', config: {} }, { tools: [], maxSteps: 1 });
+      const r = await controller.send('Hi');
+      expect(_capturedRequests[0].web_search).toBeUndefined();
+      expect(r.search).toBeUndefined();
+    });
+
     it('carries an earlier conversation on from opts.history', async () => {
       _scriptedResponses.push({ content: 'Paris.', stop_reason: 'end_turn', usage: { input_tokens: 4, output_tokens: 1 } });
       const controller = AgentExecutor.converse(
