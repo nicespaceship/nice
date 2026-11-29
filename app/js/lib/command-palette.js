@@ -87,7 +87,9 @@ const CommandPalette = (() => {
     let items = [];
 
     _staticCommands().forEach(c => {
-      const score = _fuzzyScore(q, c.label + ' ' + c.keywords + ' ' + (c.search || ''));
+      // A command named exactly what was typed wins over any chat title.
+      const exact = q && String(c.label || '').toLowerCase() === q ? 2 : 0;
+      const score = _fuzzyScore(q, c.label + ' ' + c.keywords + ' ' + (c.search || '')) + (q ? exact : 0);
       if (score > 0 || !q) items.push({ id: c.id, label: c.label, icon: c.icon, score, type: c.kind });
     });
 
@@ -126,9 +128,11 @@ const CommandPalette = (() => {
   }
 
   // NICE's projects and chats (ChatStore). With no query, the most recent
-  // chats come first, as in Claude. A title match ranks just above a
-  // command that matches as well; a match only inside a chat's messages
-  // ranks below every title match.
+  // chats come first, as in Claude. Titles must contain the typed text (no
+  // scattered-letter matches); a title match ranks just above a command that
+  // matches as well, unless the command is named exactly that. A match only
+  // inside a chat's messages ranks below every whole-text match (scores of
+  // 10 and up) but above scattered-letter matches.
   const RECENT = 5;
   const BODY_SCAN = 200;
   function _chatResults(q) {
@@ -137,23 +141,25 @@ const CommandPalette = (() => {
     const projects = ChatStore.projects();
     const nameOf = (id) => (projects.find(p => p.id === id) || {}).name || '';
     const chats = ChatStore.chats();
+    const chatPath = (c) => '/chat/' + encodeURIComponent(c.id);
     if (!q) {
       return chats.slice(0, RECENT).map(c => ({
-        label: c.title || 'New chat', path: '/chat/' + c.id, icon: '#icon-message',
+        label: c.title || 'New chat', path: chatPath(c), icon: '#icon-message',
         score: 2, type: 'chat', meta: nameOf(c.project_id) || 'Chat',
       }));
     }
+    const titleScore = (t) => String(t || '').toLowerCase().includes(q) ? _fuzzyScore(q, t) : 0;
     projects.forEach(p => {
-      const score = _fuzzyScore(q, p.name || '');
-      if (score > 0) out.push({ label: p.name, path: '/project/' + p.id, icon: '#icon-folder', score: score + 1, type: 'chat', meta: 'Project' });
+      const score = titleScore(p.name);
+      if (score > 0) out.push({ label: p.name, path: '/project/' + encodeURIComponent(p.id), icon: '#icon-folder', score: score + 1, type: 'chat', meta: 'Project' });
     });
     chats.forEach((c, i) => {
       const meta = nameOf(c.project_id) || 'Chat';
-      const title = _fuzzyScore(q, c.title || '');
-      if (title > 0) { out.push({ label: c.title || 'New chat', path: '/chat/' + c.id, icon: '#icon-message', score: title + 1, type: 'chat', meta }); return; }
+      const title = titleScore(c.title);
+      if (title > 0) { out.push({ label: c.title || 'New chat', path: chatPath(c), icon: '#icon-message', score: title + 1, type: 'chat', meta }); return; }
       if (i >= BODY_SCAN || q.length < 3) return;
       const hit = ChatStore.messages(c.id).some(m => String(m.text || '').toLowerCase().includes(q));
-      if (hit) out.push({ label: c.title || 'New chat', path: '/chat/' + c.id, icon: '#icon-message', score: 0.5, type: 'chat', meta });
+      if (hit) out.push({ label: c.title || 'New chat', path: chatPath(c), icon: '#icon-message', score: 9.5, type: 'chat', meta });
     });
     return out;
   }

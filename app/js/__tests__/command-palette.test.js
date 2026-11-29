@@ -146,7 +146,7 @@ describe('CommandPalette NICE chats and projects', () => {
     const results = CommandPalette._search('budget');
     const hit = results.find(r => r.path === '/chat/c2');
     expect(hit).toBeDefined();
-    expect(hit.score).toBeLessThan(1);
+    expect(hit.score).toBeLessThan(10);
   });
 
   it('lists the most recent chats first when the box is empty', () => {
@@ -165,9 +165,31 @@ describe('CommandPalette NICE chats and projects', () => {
 describe('CommandPalette chat ranking', () => {
   beforeEach(() => {
     State._reset();
-    globalThis.ChatStore = { projects: () => [], chats: () => [{ id: 'c9', project_id: null, title: 'Agents for the shop' }], messages: () => [] };
+    globalThis.ChatStore = { projects: () => [], chats: () => [{ id: 'c9', project_id: null, title: 'Roadmap for the team' }], messages: () => [] };
   });
   it('puts a chat whose title matches above a command that matches as well', () => {
-    expect(CommandPalette._search('agents')[0].path).toBe('/chat/c9');
+    // "team" is a whole word in the chat title and in Team Designer's keywords.
+    expect(CommandPalette._search('team')[0].path).toBe('/chat/c9');
+  });
+});
+
+describe('CommandPalette chat search edges', () => {
+  beforeEach(() => {
+    State._reset();
+    globalThis.ChatStore = {
+      projects: () => [],
+      chats: () => [{ id: 'c1', project_id: null, title: 'Build a user guide' }, { id: 'c2', project_id: null, title: 'Open settings' }],
+      messages: (id) => id === 'c1' ? [{ text: 'an ox ran' }] : [],
+    };
+  });
+  it('needs the typed text in a title, not scattered letters', () => {
+    expect(CommandPalette._search('bdg').some(r => r.type === 'chat')).toBe(false);
+  });
+  it('skips message text for queries under three letters', () => {
+    expect(CommandPalette._search('ox').some(r => r.path === '/chat/c1')).toBe(false);
+    expect(CommandPalette._search('ran').some(r => r.path === '/chat/c1')).toBe(true);
+  });
+  it('keeps a command named exactly what was typed above a chat that mentions it', () => {
+    expect(CommandPalette._search('settings')[0].type).not.toBe('chat');
   });
 });
