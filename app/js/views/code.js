@@ -127,6 +127,7 @@ const CodeView = (() => {
     if (!host) { _renderWebNotice(el); return; }
 
     if (!_offRunData) _offRunData = host.onRunData(_onRunData);
+    if (typeof BrowserPanel !== 'undefined') BrowserPanel.watch();
     let ws = null;
     try { ws = await host.workspace(); } catch { ws = null; }
     if (_el !== el) return;
@@ -724,7 +725,8 @@ const CodeView = (() => {
   function _renderPanel() {
     if (!_el) return;
     const tab = _panelState().tab;
-    if (_webPane) { _webPane.unmount(); _webPane = null; }
+    // Re-rendering the Browser tab keeps the page placed (no blink).
+    if (_webPane) { _webPane.unmount({ keep: tab === 'browser' }); _webPane = null; }
     if (tab === 'terminal') _renderTerminal(); else if (tab === 'browser') _renderBrowser(); else _renderFiles();
   }
 

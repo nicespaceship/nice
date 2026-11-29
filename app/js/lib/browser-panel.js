@@ -47,6 +47,8 @@ const BrowserPanel = (() => {
     return () => _listeners.delete(fn);
   }
 
+  // Opens raw in the page. Throws when it can't (after showing why in the
+  // panel), so a caller can tell the user or the model.
   async function open(raw) {
     const br = browser();
     const text = String(raw || '').trim();
@@ -60,7 +62,9 @@ const BrowserPanel = (() => {
   //   emptyText   what the viewport says while nothing is open
   //   clip        selector of the box the page must stay inside
   //   isShown()   whether the panel is on screen (its tab picked, open)
-  // Returns { unmount() }.
+  // Returns { unmount({ keep }) }: keep leaves the page where it is, for a
+  // view that mounts again at once (re-rendering the same tab), so the page
+  // doesn't blink.
   function mount(body, opts) {
     const br = browser();
     if (!body || !br) return { unmount() {} };
@@ -69,9 +73,9 @@ const BrowserPanel = (() => {
     body.innerHTML = `
       <div class="web-pane">
         <form class="web-pane-bar" id="${p}-form">
-          <button type="button" class="code-icon-btn" data-nav="back" aria-label="Back" title="Back">${ICON('icon-arrow-left')}</button>
-          <button type="button" class="code-icon-btn web-pane-fwd" data-nav="forward" aria-label="Forward" title="Forward">${ICON('icon-arrow-left')}</button>
-          <button type="button" class="code-icon-btn" data-nav="reload" aria-label="Reload" title="Reload">${ICON('icon-refresh')}</button>
+          <button type="button" class="web-pane-btn" data-nav="back" aria-label="Back" title="Back">${ICON('icon-arrow-left')}</button>
+          <button type="button" class="web-pane-btn web-pane-fwd" data-nav="forward" aria-label="Forward" title="Forward">${ICON('icon-arrow-left')}</button>
+          <button type="button" class="web-pane-btn" data-nav="reload" aria-label="Reload" title="Reload">${ICON('icon-refresh')}</button>
           <input id="${p}-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" aria-label="Address" placeholder="Type an address">
         </form>
         <div class="web-pane-view" id="${p}-view"><p class="web-pane-empty" id="${p}-empty"></p></div>
@@ -103,10 +107,10 @@ const BrowserPanel = (() => {
     if (!_state || !_state.url) input.focus();
     _startPlacing();
     return {
-      unmount() {
+      unmount(o) {
         if (_mounted !== panel) return;
         _mounted = null;
-        _hide();
+        if (!(o && o.keep)) _hide();
       },
     };
   }
@@ -191,8 +195,13 @@ const BrowserPanel = (() => {
     if (br && _placed) { _placed = ''; Promise.resolve(br.place(null)).catch(() => {}); }
   }
 
+  // Start following the page's state now, before any panel mounts, so a
+  // page opened while no panel shows is known when one does.
+  function watch() { _subscribe(); }
+
   // Tests: start from nothing.
   function _reset() {
+    _mounted = null;
     _hide();
     if (_offState) { _offState(); _offState = null; }
     _state = null;
@@ -201,5 +210,5 @@ const BrowserPanel = (() => {
     _listeners.clear();
   }
 
-  return { available, browser, state, onState, open, mount, _reset };
+  return { available, browser, state, onState, watch, open, mount, _reset };
 })();
