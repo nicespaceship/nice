@@ -231,5 +231,7 @@ const BrowserTools = (() => {
   // Auto-init when ToolRegistry is available
   if (typeof ToolRegistry !== 'undefined') init();
 
-  return { init, getCurrentUrl, getCurrentPage, getHistory, clearCache };
+  // fetchPage: the server's reader (browser-proxy) for other modules: the
+  // page's { url, title, text, links, … }. Needs a sign-in.
+  return { init, getCurrentUrl, getCurrentPage, getHistory, clearCache, fetchPage: (url, opts) => _fetchPage(url, opts || {}) };
 })();

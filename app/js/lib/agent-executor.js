@@ -16,6 +16,7 @@ const AgentExecutor = (() => {
    *   - maxSteps: number (default 5)
    *   - spaceshipId: string
    *   - onStep: function(step) callback per step
+   *   - toolContext: passed to every tool call as ctx.toolContext (a reply's own state, e.g. ChatBrowse's session)
    *   - shouldStop: () => bool; true calls the run off before its next
    *     model call or tool (no single-shot fallback; `stopped: true`)
    * @returns {{ steps: Array, finalAnswer: string, metadata: Object }}
@@ -398,6 +399,7 @@ const AgentExecutor = (() => {
                 toolLabel:        block.name,
                 thought:          combinedText,
                 stepIndex:        stepIdx + 1,
+                toolContext:      opts && opts.toolContext,
               });
               const { result, images } = _splitToolImages(raw);
               stepImages = images;
@@ -520,6 +522,7 @@ const AgentExecutor = (() => {
               toolLabel:        parsed.action,
               thought:          parsed.thought,
               stepIndex:        stepIdx + 1,
+              toolContext:      opts && opts.toolContext,
             });
             // A reply in text form gets text back, so a tool's images are left
             // out here, with a note; never their data in the observation.
@@ -1239,6 +1242,7 @@ const AgentExecutor = (() => {
    *   - maxSteps: number per turn (default 5)
    *   - spaceshipId: string
    *   - onStep: function(step) callback per step
+   *   - toolContext: passed to every tool call as ctx.toolContext (a reply's own state, e.g. ChatBrowse's session)
    *   - onTurn: function(turnResult) callback per turn
    *   - approvalMode: 'review' | 'autonomous' (gates side-effect tools)
    *   - onApprovalNeeded: ({tool, input, thought, stepIndex}) => Promise<bool>

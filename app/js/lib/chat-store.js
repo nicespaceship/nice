@@ -142,6 +142,16 @@ const ChatStore = (() => {
     return c;
   }
 
+  // Web search and page reading for this chat (ChatBrowse), off by default.
+  function setChatBrowse(id, on) {
+    const data = _read();
+    const c = data.chats.find(x => x.id === id);
+    if (!c || !!c.browse === !!on) return c || null;
+    if (on) c.browse = true; else delete c.browse;
+    _write(data, { type: 'chat', id });
+    return c;
+  }
+
   function deleteChat(id) {
     const data = _read();
     if (!data.chats.some(c => c.id === id)) return false;
@@ -178,7 +188,14 @@ const ChatStore = (() => {
     return m;
   }
 
-  // Only a reply's text, status and model change after it is written.
+  // What a reply did on the way (searched, read a page): { kind, title, url }.
+  const _steps = (list) => (Array.isArray(list) ? list : []).slice(0, 40).map(s => ({
+    kind: String((s && s.kind) || 'other').slice(0, 20),
+    title: _clean(s && s.title, 200),
+    ...(s && typeof s.url === 'string' && /^https?:\/\//i.test(s.url) ? { url: s.url.slice(0, 2000) } : {}),
+  }));
+
+  // Only a reply's text, status, model and steps change after it is written.
   function updateMessage(chatId, id, patch) {
     const data = _read();
     const m = (data.messages[chatId] || []).find(x => x.id === id);
@@ -186,6 +203,7 @@ const ChatStore = (() => {
     if ('text' in patch) m.text = String(patch.text == null ? '' : patch.text);
     if ('model' in patch) m.model = patch.model || null;
     if ('status' in patch) { if (patch.status) m.status = patch.status; else delete m.status; }
+    if ('steps' in patch) { const st = _steps(patch.steps); if (st.length) m.steps = st; else delete m.steps; }
     _write(data, { type: 'message', chatId, id });
     return m;
   }
@@ -235,7 +253,7 @@ const ChatStore = (() => {
   return {
     EVENT, TITLE_MAX, NAME_MAX,
     init, projects, project, createProject, renameProject, deleteProject,
-    chats, chat, createChat, renameChat, setChatModel, deleteChat,
+    chats, chat, createChat, renameChat, setChatModel, setChatBrowse, deleteChat,
     messages, addMessage, updateMessage, removeMessage,
     _reset,
   };

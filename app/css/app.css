@@ -11494,6 +11494,37 @@ body.preview-active .nice-ai {
 }
 .nc-btn:hover { color:var(--text); border-color:var(--border-hi, var(--text-muted)); }
 .nc-btn:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+/* Web search: the globe in the prompt is on while pressed. */
+.nc-btn[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent, #fff); }
+
+/* A chat with the Browser panel open: the chat beside the page. */
+.nc-split { display:flex; height:100%; min-height:0; }
+.nc-split > .nc { flex:1; min-width:0; }
+.nc-head-btn {
+  margin-left:auto; align-self:center; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;
+  width:30px; height:30px; padding:0; border:0; border-radius:calc(var(--radius) * .75);
+  background:transparent; color:var(--text-muted); cursor:pointer;
+}
+.nc-head-btn:hover, .nc-head-btn[aria-pressed="true"] { color:var(--text); background:var(--tint, var(--surface)); }
+.nc-side { display:flex; flex-direction:column; flex-shrink:0; width:min(46%, 640px); min-width:320px; border-left:1px solid var(--border); background:var(--bg); }
+.nc-side-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-shrink:0; padding:9px 12px; border-bottom:1px solid var(--border); }
+.nc-side-title { color:var(--text); font-size:var(--text-sm); font-weight:var(--fw-medium); }
+.nc-side-acts { display:flex; align-items:center; gap:8px; }
+.nc-side-act { padding:5px 10px; border:1px solid var(--border); border-radius:calc(var(--radius) * .75); background:transparent; color:var(--text); font-family:var(--font-b); font-size:var(--text-xs); text-decoration:none; cursor:pointer; }
+.nc-side-act:hover { border-color:var(--border-hi, var(--text-muted)); }
+.nc-side-body { flex:1; min-height:0; display:flex; flex-direction:column; overflow-y:auto; }
+.nc-reader { padding:16px 20px 32px; color:var(--text); font-size:var(--text-sm); line-height:var(--lh-base); overflow-wrap:anywhere; }
+.nc-reader-title { margin:0 0 4px; font-size:var(--text-lg); font-weight:var(--fw-bold); line-height:var(--lh-snug); }
+.nc-reader-url { display:block; margin:0 0 16px; color:var(--text-muted); font-size:var(--text-xs); }
+.nc-reader p { margin:0 0 10px; }
+.nc-reader-empty { margin:0; padding:24px 20px; color:var(--text-muted); font-size:var(--text-sm); line-height:var(--lh-base); }
+
+/* What a reply looked at on the way: searches and pages, linked. */
+.nc-steps { list-style:none; margin:0 0 8px; padding:0; display:flex; flex-direction:column; gap:4px; }
+.nc-step { display:flex; align-items:center; gap:6px; min-width:0; color:var(--text-muted); font-size:var(--text-xs); line-height:var(--lh-snug); }
+.nc-step span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.nc-step a { color:inherit; }
+.nc-step a:hover { color:var(--text); }
 
 /* Phones: sized to what is visible, stopping above the tab bar, as Code. */
 @media (max-width:768px) {
@@ -11506,6 +11537,9 @@ body.preview-active .nice-ai {
   .nc-thread { padding:16px 12px 8px; }
   .nc-head { padding:10px 12px; }
   .nc .nc-prompt textarea.nc-input { font-size:16px; } /* iOS zooms into smaller inputs */
+  /* The Browser panel covers the chat on a phone; its close button returns. */
+  .nc-side { position:absolute; inset:0; z-index:5; width:auto; min-width:0; border-left:0; }
+  .nc-split { position:relative; }
 }
 @media (max-width:768px) and (max-height:500px) and (orientation:landscape) {
   .app-main:has(.nc) { padding-bottom:52px; }
