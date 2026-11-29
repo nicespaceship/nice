@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════
    NICE — ChatBrowse
    Web search and page reading for NICE chats, read only: web_search
-   (DuckDuckGo through the server's reader) and read_page. Pages are read
+   (Brave Search through the server, which holds the key) and read_page. Pages are read
    through the server (browser-proxy), never in the desktop app's shared
    browser: that browser keeps the user's sign-ins, and a model told by a
    page to open another must not reach them. The user opens a page there
@@ -18,7 +18,6 @@ const ChatBrowse = (() => {
   const TEXT_MAX = 12000;
   const RESULTS_MAX = 8;
   const IDS = ['chat-web-search', 'chat-web-read'];
-  const SEARCH_URL = 'https://html.duckduckgo.com/html/?q=';
 
   const ALLOWED_MAX = 2000;   // addresses one reply may hold
   let _last = null;           // the page read last: { url, title, text }
@@ -94,35 +93,19 @@ const ChatBrowse = (() => {
     return { note: NOTE, url: page.url, title: page.title, text, links };
   }
 
-  // A DuckDuckGo result link points at its redirect; the target is in uddg.
-  function _target(href) {
-    try {
-      const u = new URL(href, 'https://duckduckgo.com');
-      const real = u.searchParams.get('uddg');
-      return real ? new URL(real).href : u.href;
-    } catch { return null; }
-  }
-
+  // Brave Search, through the server (browser-proxy holds the key).
   async function search(raw, scope = _shared) {
     const query = String(raw == null ? '' : raw).trim();
     if (!query) throw new Error('Give something to search for.');
-    const page = await _server()(SEARCH_URL + encodeURIComponent(query), { noCache: true });
-    // DuckDuckGo answers a server it takes for a bot with a human check, not
-    // results. Say so plainly, so the model stops searching.
-    if (/bots use DuckDuckGo|confirm this search was made by a human/i.test(String(page.text || ''))) {
-      throw new Error('Web search is unavailable right now: the search engine is asking for a human check. Do not search again in this reply. Answer from what you know and say the web could not be searched, or ask the user for links to read.');
-    }
-    const seen = new Set();
-    const links = [];
-    (page.links || []).forEach(l => {
-      const href = _target(typeof l === 'string' ? l : (l && l.href));
-      if (!href || !/^https?:/.test(href) || /(^|\.)duckduckgo\.com|(^|\.)duck\.co/.test(new URL(href).hostname) || seen.has(href)) return;
-      seen.add(href);
-      links.push(href);
-    });
-    const results = String(page.text || '').split('\n').filter(l => l.trim().length > 10).slice(0, 30).join('\n');
-    scope.allow(links);
-    return { note: NOTE, query, results, links: links.slice(0, RESULTS_MAX) };
+    if (typeof BrowserTools === 'undefined' || !BrowserTools.search) throw new Error('Web search is not loaded. Reload the app and try again.');
+    const { results } = await BrowserTools.search(query);
+    const list = (results || []).filter(r => r && /^https?:\/\//i.test(String(r.url || ''))).slice(0, RESULTS_MAX).map(r => ({
+      title: String(r.title || '').slice(0, 300),
+      url: String(r.url),
+      description: String(r.description || '').slice(0, 600),
+    }));
+    scope.allow(list.map(r => r.url));
+    return { note: NOTE, query, results: list };
   }
 
   function register() {
@@ -131,7 +114,7 @@ const ChatBrowse = (() => {
     ToolRegistry.register({
       id: 'chat-web-search',
       name: 'web_search',
-      description: 'Search the web. Returns the results\' text and the links to read. Use it for anything current or that you are not sure of, then read_page the best links.',
+      description: 'Search the web. Returns results with their titles, addresses and snippets. Use it for anything current or that you are not sure of, then read_page the best results.',
       schema: { type: 'object', properties: { query: { type: 'string', description: 'What to search for' } }, required: ['query'] },
       sideEffect: false,
       execute: (input, ctx) => search(input && input.query, _scope(ctx)),
