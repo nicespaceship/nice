@@ -654,7 +654,7 @@ const NiceChatView = (() => {
   function _searchHTML(m) {
     let out = '';
     if ((m.sources || []).length) {
-      out += `<div class="nc-sources"><p class="nc-sources-label">Sources</p><ol class="nc-sources-list">${m.sources.map(c => {
+      out += `<div class="nc-sources"><p class="nc-sources-label">Sources</p><ol class="nc-sources-list">${m.sources.filter(c => c && /^https?:\/\//i.test(String(c.url))).map(c => {
         let host = '';
         try { host = new URL(c.url).hostname.replace(/^www\./, ''); } catch {}
         const title = c.title && c.title !== host ? c.title : '';

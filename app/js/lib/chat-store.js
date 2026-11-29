@@ -203,7 +203,7 @@ const ChatStore = (() => {
     .map(c => ({ url: c.url.slice(0, 2000), title: _clean(c.title, 200) }));
   // Google's Search suggestions for a grounded reply: its own HTML, which
   // the chat shows only in a sandboxed frame.
-  const SUGGEST_MAX = 50000;
+  const SUGGEST_MAX = 20000;
 
   // Only a reply's text, status, model, steps and search results change
   // after it is written.
