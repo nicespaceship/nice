@@ -82,6 +82,11 @@ const LLMConfig = (() => {
     { id: 'kimi-k2-6',         tier: 'standard', noTools: false },
     { id: 'deepseek-v4-flash', tier: 'standard', noTools: false },
     { id: 'nemotron-3-super',  tier: 'standard', noTools: false },
+    // Added 2026-11-29 and not tool-smoked through nice-ai yet: they call
+    // tools as text (the ReAct fallback) until a live smoke clears them.
+    { id: 'qwen-4-max',        tier: 'standard', noTools: true },
+    { id: 'glm-5-3',           tier: 'standard', noTools: true },
+    { id: 'mistral-large-4',   tier: 'standard', noTools: true },
     { id: 'gemini-2-5-flash',  tier: 'free',     noTools: false },
   ];
 
@@ -266,9 +271,11 @@ const LLMConfig = (() => {
     // gpt-oss-120b is NOT in this ladder: its 128K window is below free
     // Flash's 1M, so it adds nothing for genuinely large pastes.
     longcontext: ['grok-4-3', 'gemini-2-5-flash'],
-    code:        ['deepseek-v4-flash', 'gpt-5-mini', 'nemotron-3-super', 'gpt-oss-120b', 'gemini-2-5-flash'],
-    reasoning:   ['nemotron-3-super', 'gpt-5-mini', 'deepseek-v4-flash', 'gpt-oss-120b', 'kimi-k2-6', 'gemini-2-5-flash'],
-    writing:     ['gpt-5-mini', 'kimi-k2-6', 'deepseek-v4-flash', 'gemini-2-5-flash'],
+    // Qwen, GLM and Mistral (2026-11-29) come last before the free model
+    // until real use says where they belong.
+    code:        ['deepseek-v4-flash', 'gpt-5-mini', 'nemotron-3-super', 'gpt-oss-120b', 'qwen-4-max', 'gemini-2-5-flash'],
+    reasoning:   ['nemotron-3-super', 'gpt-5-mini', 'deepseek-v4-flash', 'gpt-oss-120b', 'kimi-k2-6', 'glm-5-3', 'gemini-2-5-flash'],
+    writing:     ['gpt-5-mini', 'kimi-k2-6', 'deepseek-v4-flash', 'mistral-large-4', 'gemini-2-5-flash'],
     casual:      ['gemini-2-5-flash'],
   };
 

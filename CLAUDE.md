@@ -64,7 +64,7 @@ NICE IS the LLM provider by default: users never need an API key, and NICE holds
 Verify the live list with `npx supabase functions list` — it drifts as integrations land.
 | Function | Purpose |
 |----------|---------|
-| `nice-ai` | Multi-provider LLM proxy (Gemini, Anthropic, OpenAI, xAI, Groq/GPT-OSS, DeepSeek, Moonshot/Kimi, NVIDIA/Nemotron) |
+| `nice-ai` | Multi-provider LLM proxy (Gemini, Anthropic, OpenAI, xAI, Groq/GPT-OSS, DeepSeek, Moonshot/Kimi, NVIDIA/Nemotron, Alibaba/Qwen, Z.ai/GLM, Mistral) |
 | `nice-media` | Image/video generation proxy (Imagen 3, Veo 2, DALL-E 3, Flux) |
 | `nice-tts` | ElevenLabs-backed text-to-speech; resolves per-theme voice config |
 | `gmail-mcp` | Gmail MCP server (search, read, labels) — OAuth + service account dual auth |
@@ -508,6 +508,9 @@ Attachment capability flags (`vision` / `pdf` / `audio` / `video`) live on each 
 | DeepSeek V4.1 Flash (`deepseek-v4-flash`) | DeepSeek | Standard | ✗ | ✗ | ✗ | ✗ | Upstream id `deepseek-flash` (DeepSeek delisted `deepseek-v4-flash` 2026-09-10); takes images upstream, untested through nice-ai |
 | Kimi K3.1 Pro (`kimi-k2-6`) | Moonshot AI | Standard | ✗ | ✗ | ✗ | ✗ | Replaced Kimi K2.6 2026-11-28; sent without temperature; vision untested |
 | Nemotron 3.5 Super (`nemotron-3-super`) | NVIDIA | Standard | ✗ | ✗ | ✗ | ✗ | Upstream `nvidia/nemotron-3.5-super-vl-120b-a12b` (old model EOL 2026-10-03); vision untested |
+| Qwen 4 Max (`qwen-4-max`) | Alibaba | Standard | ✗ | ✗ | ✗ | ✗ | Added 2026-11-29; upstream `qwen4-max` on Model Studio's international compatible-mode endpoint; vision upstream, untested through nice-ai; no tool_choice `required` |
+| GLM-5.3 (`glm-5-3`) | Z.ai | Standard | ✗ | ✗ | ✗ | ✗ | Added 2026-11-29; text only; temperature at most 1, tool_choice only `auto` |
+| Mistral Large 4 (`mistral-large-4`) | Mistral | Standard | ✗ | ✗ | ✗ | ✗ | Added 2026-11-29; upstream `mistral-large-4-0`; vision upstream, untested through nice-ai; tool call ids mapped to nine characters |
 
 **Client ids outlive their models.** Saved chats, agents, settings and schedules carry the client id, so a replacement keeps the id and changes what it runs: `nice-ai`'s per-provider `*_MODEL_MAP` points it at the new upstream id, `ModelCatalog` gives it the new name (and keeps the old one in `was`, which old Space replies are matched by), `TokenConfig` and nice-ai's `MODEL_POOLS` / `MODEL_PRICING` carry its new price and weight, and model-watch's `wired` list names the new upstream id.
 
@@ -680,6 +683,9 @@ Before adding constants, arrays, or configuration, check if a source already exi
 | `DEEPSEEK_API_KEY` | nice-ai | DeepSeek models (standard pool) |
 | `MOONSHOT_API_KEY` | nice-ai | Kimi models (standard pool) |
 | `NVIDIA_API_KEY` | nice-ai | Nemotron via hosted NIM (standard pool, trial tier) |
+| `DASHSCOPE_API_KEY` | nice-ai | Qwen models (standard pool, Alibaba Model Studio, Singapore) |
+| `ZAI_API_KEY` | nice-ai | GLM models (standard pool, Z.ai standard API, not the Coding Plan) |
+| `MISTRAL_API_KEY` | nice-ai | Mistral models (standard pool) |
 | `GOOGLE_CLIENT_ID` | google-oauth, mcp-gateway | For OAuth |
 | `GOOGLE_CLIENT_SECRET` | google-oauth, mcp-gateway | For OAuth |
 | `GOOGLE_SERVICE_ACCOUNT` | gmail-mcp | Domain-wide delegation |

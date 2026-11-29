@@ -61,6 +61,13 @@
     // not smoke-tested through nice-ai yet. Flip vision once verified.
     { id: 'kimi-k2-6',        name: 'Kimi K3.1 Pro',     provider: 'Moonshot AI', speed: 'slow',   quality: 'excellent', desc: 'Agentic open-source model built for long-horizon tool work.',        icon: 'circle', vision: false, pdf: false, audio: false, video: false, was: ['Kimi K2.6'] },
     { id: 'nemotron-3-super', name: 'Nemotron 3.5 Super', provider: 'NVIDIA',    speed: 'fast',    quality: 'good',      desc: 'Efficient open reasoning. 120B parameters, 12B active per pass.',    icon: 'circle', vision: false, pdf: false, audio: false, video: false },
+    // 2026-11-29. Qwen 4 Max and Mistral Large 4 take images upstream, but
+    // the image passthrough is not smoke-tested through nice-ai yet, nor is
+    // their search (Qwen's compatible API returns no sources, GLM's search
+    // settings disagree across its docs, Mistral's is on an API it retires).
+    { id: 'qwen-4-max',       name: 'Qwen 4 Max',        provider: 'Alibaba',   speed: 'medium',  quality: 'excellent', desc: 'Alibaba\'s flagship for complex reasoning and coding. 1M context.',     icon: 'circle', vision: false, pdf: false, audio: false, video: false },
+    { id: 'glm-5-3',          name: 'GLM-5.3',           provider: 'Z.ai',      speed: 'medium',  quality: 'excellent', desc: 'Z.ai\'s open flagship, built for agents and tool use. 1M context.',     icon: 'circle', vision: false, pdf: false, audio: false, video: false },
+    { id: 'mistral-large-4',  name: 'Mistral Large 4',   provider: 'Mistral',   speed: 'fast',    quality: 'excellent', desc: 'Mistral\'s multimodal flagship at a low price. 1M context.',            icon: 'circle', vision: false, pdf: false, audio: false, video: false },
 
     // ── Claude pool (Claude add-on)
     { id: 'claude-4-6-sonnet', name: 'Claude Sonnet 5.5', provider: 'Anthropic', speed: 'fast',    quality: 'excellent', desc: 'Best balance of speed, cost, and intelligence. Production default.', icon: 'circle', vision: true,  pdf: true,  audio: false, video: false, search: true, was: ['Claude 4.6 Sonnet'] },
@@ -92,6 +99,9 @@
     'DeepSeek':    '#6d7cfe',
     'Moonshot AI': '#8b6cff',
     'NVIDIA':      '#76b900',
+    'Alibaba':     '#ff6a00',
+    'Z.ai':        '#3d5afe',
+    'Mistral':     '#fa520f',
   };
   const FALLBACK_COLOR = '#94a3b8';
 
@@ -100,6 +110,7 @@
   const OWN_KEY_PROVIDERS = {
     anthropic: 'Anthropic', gemini: 'Google', openai: 'OpenAI', xai: 'xAI',
     deepseek: 'DeepSeek', moonshot: 'Moonshot AI', nvidia: 'NVIDIA',
+    alibaba: 'Alibaba', zai: 'Z.ai', mistral: 'Mistral',
   };
 
   function providerColor(modelId) {

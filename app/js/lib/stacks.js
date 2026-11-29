@@ -35,8 +35,8 @@ const Stacks = (() => {
       name: 'Pro Stack',
       tagline: 'Best of Pro alone. No add-ons.',
       icon: '💰',
-      description: 'The full standard pool: coding, reasoning, long context, and budget compute across six models. Perfect for users who don\'t need flagship Claude or GPT.',
-      models: ['gpt-5-mini', 'gpt-oss-120b', 'grok-4-3', 'deepseek-v4-flash', 'kimi-k2-6', 'nemotron-3-super', 'gemini-2-5-flash'],
+      description: 'The full standard pool: coding, reasoning, long context, and budget compute across nine models. Perfect for users who don\'t need flagship Claude or GPT.',
+      models: ['gpt-5-mini', 'gpt-oss-120b', 'grok-4-3', 'deepseek-v4-flash', 'kimi-k2-6', 'nemotron-3-super', 'qwen-4-max', 'glm-5-3', 'mistral-large-4', 'gemini-2-5-flash'],
       requires: { pro: true, addons: [] },
       niceAutoRouting: {
         reasoning:    'nemotron-3-super',

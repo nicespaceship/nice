@@ -83,6 +83,11 @@ const TokenConfig = (() => {
     'deepseek-v4-flash':  { pool: 'standard', weight: 1,  tier: 'standard', pricing: { input: 0.15,  output: 0.60   } },
     'kimi-k2-6':          { pool: 'standard', weight: 3,  tier: 'standard', pricing: { input: 0.24,  output: 8.40   } },
     'nemotron-3-super':   { pool: 'standard', weight: 1,  tier: 'standard', pricing: { input: 0.09,  output: 0.45   } },
+    // 2026-11-29, at each provider's own list price: Qwen 4 Max on Alibaba
+    // Model Studio (Singapore), GLM-5.3 on Z.ai, Mistral Large 4 on Mistral.
+    'qwen-4-max':         { pool: 'standard', weight: 2,  tier: 'standard', pricing: { input: 1.50,  output: 4.50   } },
+    'glm-5-3':            { pool: 'standard', weight: 2,  tier: 'standard', pricing: { input: 1.40,  output: 4.40   } },
+    'mistral-large-4':    { pool: 'standard', weight: 1,  tier: 'standard', pricing: { input: 0.70,  output: 2.10   } },
 
     // ── Claude pool (Claude add-on)
     'claude-4-6-sonnet':  { pool: 'claude',   weight: 2,  tier: 'claude',   pricing: { input: 2.00,  output: 10.00  } },

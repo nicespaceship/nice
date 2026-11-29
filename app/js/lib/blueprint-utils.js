@@ -144,7 +144,7 @@ const BlueprintUtils = (() => {
      gets its own mid tier. */
   const MODEL_TIERS = {
     'claude-4-7-opus':   4, 'claude-4-6-sonnet': 4, 'gpt-5-4-pro': 4, 'openai-o3': 4,
-    'gemini-2-5-pro':    3, 'grok-4-3': 3, 'kimi-k2-6': 3,
+    'gemini-2-5-pro':    3, 'grok-4-3': 3, 'kimi-k2-6': 3, 'qwen-4-max': 3, 'glm-5-3': 3, 'mistral-large-4': 3,
     'gpt-5-mini':        2, 'gpt-oss-120b': 2, 'deepseek-v4-flash': 2, 'nemotron-3-super': 2,
     'gemini-2-5-flash':  1,
     'nice-auto':         3,
@@ -296,6 +296,9 @@ const BlueprintUtils = (() => {
     'deepseek-v4-flash':           'DeepSeek V4.1 Flash',
     'kimi-k2-6':                   'Kimi K3.1 Pro',
     'nemotron-3-super':            'Nemotron 3.5 Super',
+    'qwen-4-max':                  'Qwen 4 Max',
+    'glm-5-3':                     'GLM-5.3',
+    'mistral-large-4':             'Mistral Large 4',
   };
   const _MODEL_SHORT_NAMES = {
     'nice-auto':                   'NICE Auto',
@@ -322,6 +325,9 @@ const BlueprintUtils = (() => {
     'deepseek-v4-flash':           'DeepSeek',
     'kimi-k2-6':                   'Kimi',
     'nemotron-3-super':            'Nemotron',
+    'qwen-4-max':                  'Qwen',
+    'glm-5-3':                     'GLM',
+    'mistral-large-4':             'Mistral',
   };
   function humanizeModel(id) {
     if (!id || typeof id !== 'string') return '';
