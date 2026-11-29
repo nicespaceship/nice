@@ -24,13 +24,14 @@ ALTER TABLE public.web_search_usage ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.web_search_usage FROM PUBLIC, anon, authenticated;
 
 -- Counts this search against the user's hour and day, and returns whether
--- both are still within their limits. A refused search still counts, so
--- hammering a limit never frees it. Windows older than two days go.
+-- both are still within their limits. A search refused for the hour counts
+-- only against the hour, so hammering the limit never frees it but can't
+-- use up the day either. Windows older than two days go.
 CREATE OR REPLACE FUNCTION public.take_web_search(p_user uuid, p_per_hour integer, p_per_day integer)
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
   hour_count integer;
@@ -41,6 +42,12 @@ BEGIN
   ON CONFLICT (user_id, kind, window_start) DO UPDATE SET count = u.count + 1
   RETURNING u.count INTO hour_count;
 
+  -- Over the hour: refuse without touching the day, so retrying against
+  -- the hour limit can't use up the day.
+  IF hour_count > p_per_hour THEN
+    RETURN false;
+  END IF;
+
   INSERT INTO public.web_search_usage AS u (user_id, kind, window_start, count)
   VALUES (p_user, 'day', date_trunc('day', now()), 1)
   ON CONFLICT (user_id, kind, window_start) DO UPDATE SET count = u.count + 1
@@ -49,7 +56,7 @@ BEGIN
   DELETE FROM public.web_search_usage
   WHERE user_id = p_user AND window_start < now() - interval '2 days';
 
-  RETURN hour_count <= p_per_hour AND day_count <= p_per_day;
+  RETURN day_count <= p_per_day;
 END;
 $$;
 
