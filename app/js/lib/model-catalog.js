@@ -67,7 +67,7 @@
     // settings disagree across its docs, Mistral's is on an API it retires).
     { id: 'qwen-4-max',       name: 'Qwen 4 Max',        provider: 'Alibaba',   speed: 'medium',  quality: 'excellent', desc: 'Alibaba\'s flagship for complex reasoning and coding. 1M context.',     icon: 'circle', vision: false, pdf: false, audio: false, video: false },
     { id: 'glm-5-3',          name: 'GLM-5.3',           provider: 'Z.ai',      speed: 'medium',  quality: 'excellent', desc: 'Z.ai\'s open flagship, built for agents and tool use. 1M context.',     icon: 'circle', vision: false, pdf: false, audio: false, video: false },
-    { id: 'mistral-large-4',  name: 'Mistral Large 4',   provider: 'Mistral',   speed: 'fast',    quality: 'excellent', desc: 'Mistral\'s multimodal flagship at a low price. 1M context.',            icon: 'circle', vision: false, pdf: false, audio: false, video: false },
+    { id: 'mistral-large-4',  name: 'Mistral Large 4',   provider: 'Mistral',   speed: 'fast',    quality: 'excellent', desc: 'Mistral\'s flagship at a low price, fast and strong at writing. 1M context.',icon: 'circle', vision: false, pdf: false, audio: false, video: false },
 
     // ── Claude pool (Claude add-on)
     { id: 'claude-4-6-sonnet', name: 'Claude Sonnet 5.5', provider: 'Anthropic', speed: 'fast',    quality: 'excellent', desc: 'Best balance of speed, cost, and intelligence. Production default.', icon: 'circle', vision: true,  pdf: true,  audio: false, video: false, search: true, was: ['Claude 4.6 Sonnet'] },

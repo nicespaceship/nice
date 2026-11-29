@@ -78,15 +78,16 @@ const LLMConfig = (() => {
     // tool_use emission + tool_result round trip, grounded final answer),
     // so tools flow to them natively. Vision remains unverified.
     { id: 'grok-4-3',          tier: 'standard', noTools: false },
+    // Added 2026-11-29, by price, and not tool-smoked through nice-ai yet:
+    // they call tools as text (the ReAct fallback) until a live smoke
+    // clears them.
+    { id: 'qwen-4-max',        tier: 'standard', noTools: true },
+    { id: 'glm-5-3',           tier: 'standard', noTools: true },
+    { id: 'mistral-large-4',   tier: 'standard', noTools: true },
     { id: 'gpt-oss-120b',      tier: 'standard', noTools: false },
     { id: 'kimi-k2-6',         tier: 'standard', noTools: false },
     { id: 'deepseek-v4-flash', tier: 'standard', noTools: false },
     { id: 'nemotron-3-super',  tier: 'standard', noTools: false },
-    // Added 2026-11-29 and not tool-smoked through nice-ai yet: they call
-    // tools as text (the ReAct fallback) until a live smoke clears them.
-    { id: 'qwen-4-max',        tier: 'standard', noTools: true },
-    { id: 'glm-5-3',           tier: 'standard', noTools: true },
-    { id: 'mistral-large-4',   tier: 'standard', noTools: true },
     { id: 'gemini-2-5-flash',  tier: 'free',     noTools: false },
   ];
 

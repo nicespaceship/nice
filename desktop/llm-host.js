@@ -72,7 +72,12 @@ const PROVIDERS = {
   // at its own address (list), not under compatible-mode.
   alibaba: {
     label: 'Alibaba (Qwen)', kind: 'openai', base: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
-    list: { url: 'https://dashscope-intl.aliyuncs.com/api/v1/models?page_size=100', read: (r) => ((r.output && r.output.models) || []).map(m => m && m.model) },
+    // Paged: { output: { total, models: [{ model }] } }.
+    list: {
+      url: (page) => 'https://dashscope-intl.aliyuncs.com/api/v1/models?page_size=100&page_no=' + page,
+      read: (r) => ((r.output && r.output.models) || []).map(m => m && m.model),
+      total: (r) => (r.output && typeof r.output.total === 'number') ? r.output.total : null,
+    },
     chatModel: (id) => /^qwen/i.test(id) && !/(audio|tts|asr|realtime|image|embedding|omni|-mt|livetranslate|deep-research|-vl)/i.test(id),
     sees: () => false,
   },
@@ -265,8 +270,15 @@ async function listModels(fetchFn, providerId, key) {
         && !/(tts|image|embedding|live|native-audio)/.test(m.name))
       .map(m => ({ id: m.name.slice('models/'.length), label: m.displayName || m.name.slice('models/'.length) }));
   } else if (p.list) {
-    const r = await _request(fetchFn, p.list.url, auth);
-    models = p.list.read(r).filter(id => typeof id === 'string').map(id => ({ id, label: id })).filter(m => !p.chatModel || p.chatModel(m.id));
+    const ids = [];
+    for (let page = 1; page <= 5; page++) {
+      const r = await _request(fetchFn, p.list.url(page), auth);
+      const got = p.list.read(r).filter(id => typeof id === 'string' && !ids.includes(id));
+      ids.push(...got);
+      const total = p.list.total(r);
+      if (!got.length || total == null || ids.length >= total) break;
+    }
+    models = ids.map(id => ({ id, label: id })).filter(m => !p.chatModel || p.chatModel(m.id));
   } else {
     let r;
     try { r = await _request(fetchFn, p.base + '/models', auth); }

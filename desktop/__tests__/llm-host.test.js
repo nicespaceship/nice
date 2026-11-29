@@ -402,7 +402,7 @@ describe('Qwen, GLM and Mistral', () => {
   it('lists Qwen\'s chat models from Model Studio\'s own list, at its international address', async () => {
     const { fetch, host } = hostWith((url) => json(200, { output: { models: [{ model: 'qwen4-max' }, { model: 'qwen3-tts-flash' }, { model: 'qwen3.8-flash' }] } }));
     const models = await host.setKey('alibaba', 'sk-abcdefgh12345');
-    expect(fetch.mock.calls[0][0]).toBe('https://dashscope-intl.aliyuncs.com/api/v1/models?page_size=100');
+    expect(fetch.mock.calls[0][0]).toBe('https://dashscope-intl.aliyuncs.com/api/v1/models?page_size=100&page_no=1');
     expect(models.map(m => m.id)).toEqual(['qwen3.8-flash', 'qwen4-max']);
     fetch.mockImplementation(async () => json(200, { choices: [{ finish_reason: 'stop', message: { content: 'Hi' } }] }));
     await host.chat({ model: 'byo:alibaba:qwen4-max', messages: [{ role: 'user', content: 'Hi' }] });
@@ -416,6 +416,24 @@ describe('Qwen, GLM and Mistral', () => {
     expect(fetch.mock.calls[1][0]).toBe('https://api.z.ai/api/paas/v4/chat/completions');
     await host.chat({ model: 'byo:zai:glm-5.3', temperature: 1.4, messages: [{ role: 'user', content: 'Hi' }] });
     expect(JSON.parse(fetch.mock.calls.at(-1)[1].body).temperature).toBe(1);
+  });
+
+  it('saves no Z.ai key when its model list 404s and the test reply refuses it, or the list can\'t be reached', async () => {
+    const refused = hostWith((url) => url.endsWith('/models') ? json(404, {}) : json(401, { error: { message: 'bad key' } }));
+    await expect(refused.host.setKey('zai', 'zai-abcdefgh12345')).rejects.toMatchObject({ code: 'EKEY' });
+    expect(refused.host.providers().find(p => p.id === 'zai').hasKey).toBe(false);
+    const offline = hostWith(() => { throw new TypeError('fetch failed'); });
+    await expect(offline.host.setKey('zai', 'zai-abcdefgh12345')).rejects.toMatchObject({ code: 'ENETWORK' });
+    expect(offline.host.providers().find(p => p.id === 'zai').hasKey).toBe(false);
+  });
+
+  it('pages through Qwen\'s model list', async () => {
+    const { fetch, host } = hostWith((url) => json(200, url.endsWith('page_no=1')
+      ? { output: { total: 2, models: [{ model: 'qwen4-max' }] } }
+      : { output: { total: 2, models: [{ model: 'qwen3.8-flash' }] } }));
+    const models = await host.setKey('alibaba', 'sk-abcdefgh12345');
+    expect(fetch.mock.calls.map(c => c[0].split('page_no=')[1])).toEqual(['1', '2']);
+    expect(models.map(m => m.id)).toEqual(['qwen3.8-flash', 'qwen4-max']);
   });
 
   it('refuses a Z.ai key its model list refuses', async () => {

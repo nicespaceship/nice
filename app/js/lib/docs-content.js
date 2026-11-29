@@ -180,7 +180,7 @@
       <ul>
         <li><strong>Name &amp; description</strong>: how the agent appears in the catalog</li>
         <li><strong>System prompt</strong>: instructions that shape the agent's behavior</li>
-        <li><strong>Model</strong>: preferred LLM (Gemini, Claude, GPT, Grok, DeepSeek, Kimi, Nemotron). NICE Auto picks the best available if unset.</li>
+        <li><strong>Model</strong>: preferred LLM (Gemini, Claude, GPT, Grok, DeepSeek, Kimi, Nemotron, Qwen, GLM, Mistral). NICE Auto picks the best available if unset.</li>
         <li><strong>Tools</strong>: capabilities like web browsing, image/video generation, file operations, or MCP connections</li>
         <li><strong>Category &amp; tags</strong>: for organization and search</li>
       </ul>
@@ -360,6 +360,9 @@
           <tr><td>Grok 4.7</td><td>xAI</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>1M context, always-on reasoning, real-time research</td></tr>
           <tr><td>DeepSeek V4.1 Flash</td><td>DeepSeek</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Frontier open-source intelligence, 1M context</td></tr>
           <tr><td>Kimi K3.1 Pro</td><td>Moonshot AI</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Agentic open-source model for long-horizon work</td></tr>
+          <tr><td>Qwen 4 Max</td><td>Alibaba</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Complex reasoning and coding, 1M context</td></tr>
+          <tr><td>GLM-5.3</td><td>Z.ai</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Open flagship built for agents and tool use</td></tr>
+          <tr><td>Mistral Large 4</td><td>Mistral</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Fast, low-priced flagship, strong at writing</td></tr>
           <tr><td>Nemotron 3.5 Super</td><td>NVIDIA</td><td><span class="docs-badge docs-badge-pro">Standard</span></td><td>Efficient open reasoning, 12B active parameters</td></tr>
           <tr><td>Claude Sonnet 5.5</td><td>Anthropic</td><td><span class="docs-badge docs-badge-pro">Claude</span></td><td>Best balance of speed, cost, and reasoning</td></tr>
           <tr><td>Claude Opus 5.5</td><td>Anthropic</td><td><span class="docs-badge docs-badge-pro">Claude</span></td><td>Expert writing and nuanced synthesis</td></tr>
@@ -391,7 +394,7 @@
         <thead><tr><th>Plan</th><th>Price</th><th>What you get</th></tr></thead>
         <tbody>
           <tr><td>Free</td><td>$0</td><td>One active project, Gemini 3.5 Flash-Lite unlimited</td></tr>
-          <tr><td>Pro</td><td>$9.99/mo</td><td>Run as many projects as you need, 1,000 Standard tokens/month covering GPT-6 Luna, GPT-OSS 120B, Grok, DeepSeek, Kimi, and Nemotron</td></tr>
+          <tr><td>Pro</td><td>$9.99/mo</td><td>Run as many projects as you need, 1,000 Standard tokens/month covering GPT-6 Luna, GPT-OSS 120B, Grok, DeepSeek, Kimi, Nemotron, Qwen, GLM and Mistral</td></tr>
           <tr><td>Pro + Claude</td><td>+$9.99/mo</td><td>Claude Sonnet 5.5 &amp; Opus 5.5, 500 Claude tokens/month</td></tr>
           <tr><td>Pro + Premium</td><td>+$9.99/mo</td><td>GPT-6.2 Astra, GPT-6.2 Sol, Gemini 4 Carbon, 500 Premium tokens/month</td></tr>
         </tbody>
