@@ -370,7 +370,8 @@ describe('web search', () => {
   it('agrees with the page on which own-key models search (OwnKeys.canSearch)', () => {
     const OwnKeys = require('../../app/js/lib/own-keys.js');
     const cases = [['anthropic', 'claude-x'], ['google', 'gemini-x'], ['openai', 'gpt-4o'], ['xai', 'grok-4.7'], ['deepseek', 'deepseek-flash'],
-      ['groq', 'openai/gpt-oss-120b'], ['groq', 'llama-4-scout'], ['moonshot', 'kimi-x'], ['nvidia', 'nemotron']];
+      ['groq', 'openai/gpt-oss-120b'], ['groq', 'llama-4-scout'], ['moonshot', 'kimi-x'], ['nvidia', 'nemotron'],
+      ['alibaba', 'qwen4-max'], ['zai', 'glm-5.3'], ['mistral', 'mistral-large-4-0']];
     for (const [provider, model] of cases) expect(OwnKeys.canSearch('byo:' + provider + ':' + model)).toBe(!!searchKind(provider, model));
   });
 
@@ -394,6 +395,41 @@ describe('web search', () => {
       ? json(200, { status: 'incomplete', output: [{ type: 'reasoning' }] })
       : json(200, { choices: [{ finish_reason: 'stop', message: { content: 'Plain.' } }] }));
     expect(out.web_search).toEqual({ note: 'failed' });
+  });
+});
+
+describe('Qwen, GLM and Mistral', () => {
+  it('lists Qwen\'s chat models from Model Studio\'s own list, at its international address', async () => {
+    const { fetch, host } = hostWith((url) => json(200, { output: { models: [{ model: 'qwen4-max' }, { model: 'qwen3-tts-flash' }, { model: 'qwen3.8-flash' }] } }));
+    const models = await host.setKey('alibaba', 'sk-abcdefgh12345');
+    expect(fetch.mock.calls[0][0]).toBe('https://dashscope-intl.aliyuncs.com/api/v1/models?page_size=100');
+    expect(models.map(m => m.id)).toEqual(['qwen3.8-flash', 'qwen4-max']);
+    fetch.mockImplementation(async () => json(200, { choices: [{ finish_reason: 'stop', message: { content: 'Hi' } }] }));
+    await host.chat({ model: 'byo:alibaba:qwen4-max', messages: [{ role: 'user', content: 'Hi' }] });
+    expect(fetch.mock.calls.at(-1)[0]).toBe('https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions');
+  });
+
+  it('checks a Z.ai key with a reply when it has no model list, and keeps GLM\'s temperature at 1 or less', async () => {
+    const { fetch, host } = hostWith((url) => url.endsWith('/models') ? json(404, { error: 'not found' }) : json(200, { choices: [{ finish_reason: 'stop', message: { content: 'Hi' } }] }));
+    const models = await host.setKey('zai', 'zai-abcdefgh12345');
+    expect(models.map(m => m.id)).toEqual(['glm-5.3', 'glm-5.3-flash']);
+    expect(fetch.mock.calls[1][0]).toBe('https://api.z.ai/api/paas/v4/chat/completions');
+    await host.chat({ model: 'byo:zai:glm-5.3', temperature: 1.4, messages: [{ role: 'user', content: 'Hi' }] });
+    expect(JSON.parse(fetch.mock.calls.at(-1)[1].body).temperature).toBe(1);
+  });
+
+  it('refuses a Z.ai key its model list refuses', async () => {
+    const { host } = hostWith(() => json(401, { error: { message: 'bad key' } }));
+    await expect(host.setKey('zai', 'zai-abcdefgh12345')).rejects.toMatchObject({ code: 'EKEY' });
+  });
+
+  it('gives Mistral tool call ids in its nine-character form, the same for a call and its result', () => {
+    const sent = _openaiBody(PROVIDERS.mistral, 'mistral-large-4-0', { messages });
+    const call = sent.messages.find(m => m.role === 'assistant').tool_calls[0].id;
+    const result = sent.messages.find(m => m.role === 'tool').tool_call_id;
+    expect(call).toMatch(/^[A-Za-z0-9]{9}$/);
+    expect(result).toBe(call);
+    expect(_openaiBody(PROVIDERS.openai, 'gpt-6', { messages }).messages.find(m => m.role === 'tool').tool_call_id).toBe('t1');
   });
 });
 

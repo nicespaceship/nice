@@ -66,6 +66,29 @@ const PROVIDERS = {
     chatModel: (id) => !/(embed|rerank|retriev|guard|safety|reward|clip|parakeet|whisper|canary|tts|asr|riva|ocr|deplot|kosmos|fuyu|neva|paligemma|grounding|bge|e5-|nv-ingest|flux|stable-diffusion|sdxl|audio|starcoder|gliner|detector|calibration)/i.test(id),
     sees: (id) => /(vision|-vl\b|-vl-)/i.test(id),
   },
+  // Added 2026-11-29 at the addresses nice-ai calls. Images stay out until
+  // they're tested through each API (sees: false sends a line instead).
+  // Alibaba Model Studio (international): its model list is its own shape
+  // at its own address (list), not under compatible-mode.
+  alibaba: {
+    label: 'Alibaba (Qwen)', kind: 'openai', base: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+    list: { url: 'https://dashscope-intl.aliyuncs.com/api/v1/models?page_size=100', read: (r) => ((r.output && r.output.models) || []).map(m => m && m.model) },
+    chatModel: (id) => /^qwen/i.test(id) && !/(audio|tts|asr|realtime|image|embedding|omni|-mt|livetranslate|deep-research|-vl)/i.test(id),
+    sees: () => false,
+  },
+  // Z.ai's standard API (not the Coding Plan). Its model list isn't
+  // documented, so a key it won't list for is checked by a one-token reply
+  // from its current models (fixedModels). GLM takes temperatures up to 1.
+  zai: {
+    label: 'Z.ai (GLM)', kind: 'openai', base: 'https://api.z.ai/api/paas/v4', maxTemperature: 1,
+    fixedModels: ['glm-5.3', 'glm-5.3-flash'],
+    chatModel: (id) => /^glm/i.test(id), sees: () => false,
+  },
+  // Mistral takes tool call ids of nine letters and digits only (shortIds).
+  mistral: {
+    label: 'Mistral', kind: 'openai', base: 'https://api.mistral.ai/v1', shortIds: true,
+    chatModel: (id) => !/(embed|moderation|ocr|transcribe|voxtral|codestral-embed)/i.test(id), sees: () => false,
+  },
 };
 
 class LlmHostError extends Error {
@@ -203,7 +226,7 @@ const CHECK_TRIES = 5;
 const CHECK_TIMEOUT_MS = 20000;
 async function _checkKey(fetchFn, providerId, key, models) {
   const p = _provider(providerId);
-  if (!p.checkByChat) return;
+  if (!p.checkByChat && !(models || []).some(m => m && m.unlisted)) return;
   const ids = (models || []).map(m => m.id);
   const likely = (id) => /(instruct|chat|-it$|-it-)/i.test(id);
   const order = [...ids.filter(likely), ...ids.filter(id => !likely(id))].slice(0, CHECK_TRIES);
@@ -241,8 +264,18 @@ async function listModels(fetchFn, providerId, key) {
       .filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /^models\/gemini/.test(m.name || '')
         && !/(tts|image|embedding|live|native-audio)/.test(m.name))
       .map(m => ({ id: m.name.slice('models/'.length), label: m.displayName || m.name.slice('models/'.length) }));
+  } else if (p.list) {
+    const r = await _request(fetchFn, p.list.url, auth);
+    models = p.list.read(r).filter(id => typeof id === 'string').map(id => ({ id, label: id })).filter(m => !p.chatModel || p.chatModel(m.id));
   } else {
-    const r = await _request(fetchFn, p.base + '/models', auth);
+    let r;
+    try { r = await _request(fetchFn, p.base + '/models', auth); }
+    catch (e) {
+      // A provider with no model list to read: its current models, and the
+      // key gets checked with a reply (setKey) instead.
+      if (!p.fixedModels || !e || (e.code !== 'ENOMODEL' && e.code !== 'EPROVIDER')) throw e;
+      return p.fixedModels.map(id => ({ id, label: id, unlisted: true }));
+    }
     models = (r.data || []).map(m => ({ id: m.id, label: m.id })).filter(m => !p.chatModel || p.chatModel(m.id));
   }
   return models
@@ -323,7 +356,20 @@ const _reasoning = (p, model) => !!p.newParams && /^(o\d|gpt-[5-9])/.test(model)
 // models stop at 4096.
 const _maxOut = (p, model, body) => body.max_tokens || (_reasoning(p, model) ? 32000 : /^gpt-(3\.5|4)(-turbo|-\d|$)/.test(model) ? 4096 : 8192);
 
+// Mistral's form for a tool call id: nine letters and digits. An id another
+// provider made maps to one the same way for a call and its result.
+function _shortId(id) {
+  const s = String(id || '');
+  if (/^[A-Za-z0-9]{9}$/.test(s)) return s;
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  let out = '';
+  for (let i = 0; i < 9; i++) { out += 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[h % 62]; h = Math.imul(h ^ (h >>> 13), 2654435761) >>> 0; }
+  return out;
+}
+
 function _openaiBody(p, model, body) {
+  const cid = (id) => (p.shortIds ? _shortId(id) : id);
   const { system, messages } = _splitSystem(body.messages);
   const out = [];
   if (system) out.push({ role: 'system', content: system });
@@ -332,7 +378,7 @@ function _openaiBody(p, model, body) {
     if (m.role === 'assistant') {
       const text = parts.filter(x => x.type === 'text').map(x => x.text).join('\n');
       const calls = parts.filter(x => x.type === 'tool_use').map(x => ({
-        id: x.id, type: 'function', function: { name: x.name, arguments: JSON.stringify(x.input || {}) },
+        id: cid(x.id), type: 'function', function: { name: x.name, arguments: JSON.stringify(x.input || {}) },
       }));
       if (!text && !calls.length) continue;
       out.push({ role: 'assistant', content: text || null, ...(calls.length ? { tool_calls: calls } : {}) });
@@ -340,7 +386,7 @@ function _openaiBody(p, model, body) {
     }
     // A user turn: tool results go first as their own messages, then the rest.
     for (const x of parts.filter(x => x.type === 'tool_result')) {
-      out.push({ role: 'tool', tool_call_id: x.tool_use_id, content: _resultText(x.content) });
+      out.push({ role: 'tool', tool_call_id: cid(x.tool_use_id), content: _resultText(x.content) });
     }
     const rest = parts.filter(x => x.type !== 'tool_result').map(x => {
       if (x.type === 'text') return x.text ? { type: 'text', text: x.text } : null;
@@ -355,7 +401,7 @@ function _openaiBody(p, model, body) {
   // default temperature.
   const reasoning = _reasoning(p, model);
   req[p.newParams ? 'max_completion_tokens' : 'max_tokens'] = _maxOut(p, model, body);
-  if (typeof body.temperature === 'number' && !reasoning && !p.noTemperature) req.temperature = body.temperature;
+  if (typeof body.temperature === 'number' && !reasoning && !p.noTemperature) req.temperature = p.maxTemperature ? Math.min(body.temperature, p.maxTemperature) : body.temperature;
   if (Array.isArray(body.tools) && body.tools.length) {
     req.tools = body.tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description || '', parameters: t.parameters || { type: 'object', properties: {} } } }));
   }
