@@ -1232,3 +1232,17 @@ describe('Models on the user\'s own keys', () => {
     expect(reply.text).toBe('OpenAI refused the key.');
   });
 });
+
+describe('Markdown links', () => {
+  it('links [text](https://…) once, and leaves other schemes as text', () => {
+    const html = PromptPanel._md('See [Node <b>releases</b>](https://nodejs.org/en/a?x=1&y="2") and [bad](javascript:alert(1)).');
+    const box = document.createElement('div');
+    box.innerHTML = html;
+    const links = [...box.querySelectorAll('a')];
+    expect(links).toHaveLength(1);
+    expect(links[0].getAttribute('href')).toBe('https://nodejs.org/en/a?x=1&y="2"');
+    expect(links[0].textContent).toBe('Node <b>releases</b>');
+    expect(box.querySelector('b')).toBeNull();
+    expect(box.textContent).toContain('[bad](javascript:alert(1))');
+  });
+});

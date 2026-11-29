@@ -195,6 +195,18 @@ const BrowserPanel = (() => {
     if (br && _placed) { _placed = ''; Promise.resolve(br.place(null)).catch(() => {}); }
   }
 
+  // One agent drives the page at a time. Code holds it through its agent's
+  // turn; a NICE chat takes it only for one read and reads through the
+  // server instead while Code has it. Returns whether owner now holds it.
+  let _lease = null;
+  function lease(owner) {
+    if (_lease && _lease !== owner) return false;
+    _lease = owner;
+    return true;
+  }
+  function release(owner) { if (_lease === owner) _lease = null; }
+  function holder() { return _lease; }
+
   // Start following the page's state now, before any panel mounts, so a
   // page opened while no panel shows is known when one does.
   function watch() { _subscribe(); }
@@ -202,6 +214,7 @@ const BrowserPanel = (() => {
   // Tests: start from nothing.
   function _reset() {
     _mounted = null;
+    _lease = null;
     _hide();
     if (_offState) { _offState(); _offState = null; }
     _state = null;
@@ -210,5 +223,5 @@ const BrowserPanel = (() => {
     _listeners.clear();
   }
 
-  return { available, browser, state, onState, watch, open, mount, _reset };
+  return { available, browser, state, onState, watch, open, mount, lease, release, holder, _reset };
 })();

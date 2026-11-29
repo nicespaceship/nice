@@ -122,3 +122,23 @@ describe('ChatStore', () => {
     expect(seen.mock.calls.map(([e]) => e.detail.type)).toEqual(['project', 'chat', 'message', 'chat']);
   });
 });
+
+describe('ChatStore web search and steps', () => {
+  it('switches web search for a chat, off by default', () => {
+    const c = ChatStore.createChat();
+    expect(ChatStore.chat(c.id).browse).toBeUndefined();
+    ChatStore.setChatBrowse(c.id, true);
+    expect(ChatStore.chat(c.id).browse).toBe(true);
+    ChatStore.setChatBrowse(c.id, false);
+    expect(ChatStore.chat(c.id).browse).toBeUndefined();
+  });
+
+  it('keeps a reply\'s steps, dropping links that are not http or https', () => {
+    const c = ChatStore.createChat();
+    const m = ChatStore.addMessage(c.id, { role: 'assistant', text: '', status: 'pending' });
+    ChatStore.updateMessage(c.id, m.id, { steps: [{ kind: 'read', title: 'Read a', url: 'https://a.test/' }, { kind: 'read', title: 'Read b', url: 'javascript:alert(1)' }] });
+    expect(ChatStore.messages(c.id)[0].steps).toEqual([{ kind: 'read', title: 'Read a', url: 'https://a.test/' }, { kind: 'read', title: 'Read b' }]);
+    ChatStore.updateMessage(c.id, m.id, { steps: [] });
+    expect(ChatStore.messages(c.id)[0].steps).toBeUndefined();
+  });
+});

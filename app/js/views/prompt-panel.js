@@ -156,12 +156,20 @@ const PromptPanel = (() => {
     s = s.replace(/__(.+?)__/g, '<strong>$1</strong>');
     // Italic: *text* or _text_ (but not inside words)
     s = s.replace(/(?<!\w)\*([^*]+?)\*(?!\w)/g, '<em>$1</em>');
+    // Markdown links [text](https://…): http and https only. Held aside as
+    // tokens so the bare-URL pass below doesn't link the address again.
+    const mdLinks = [];
+    s = s.replace(/\[([^\]\n]{1,300})\]\((https?:\/\/[^\s)<]+)\)/g, (m, label, url) => {
+      mdLinks.push(`<a href="${url.replace(/"/g, '&quot;').replace(/'/g, '&#39;')}" target="_blank" rel="noopener" class="monitor-link">${label}</a>`);
+      return '\x00LINK' + (mdLinks.length - 1) + '\x00';
+    });
     // URLs → clickable links (after escaping so &amp; etc. are already in place)
     // s is already HTML-escaped here, but esc() doesn't touch quotes, so a
     // model-emitted URL with a " would break out of href and inject a handler.
     // Escape quotes for the attribute; the link text keeps the already-escaped url.
     s = s.replace(/(?<![="'])(https?:\/\/[^\s<)]+)/g, (m, url) =>
       `<a href="${url.replace(/"/g, '&quot;').replace(/'/g, '&#39;')}" target="_blank" rel="noopener" class="monitor-link">${url}</a>`);
+    s = s.replace(/\x00LINK(\d+)\x00/g, (m, i) => mdLinks[+i] || '');
     // Headers: ### text, ## text, # text
     s = s.replace(/^###\s+(.+)$/gm, '<h4 class="monitor-h">$1</h4>');
     s = s.replace(/^##\s+(.+)$/gm, '<h3 class="monitor-h">$1</h3>');

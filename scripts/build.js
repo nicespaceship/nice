@@ -74,6 +74,7 @@ const SCRIPTS = [
   'app/js/lib/code-tools.js',
   'app/js/lib/browser-panel.js',
   'app/js/lib/browser-tools.js',
+  'app/js/lib/chat-browse.js',
   'app/js/lib/mcp-bridge.js',
   'app/js/lib/agent-executor.js',
   'app/js/lib/ship-log.js',

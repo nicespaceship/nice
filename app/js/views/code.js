@@ -426,12 +426,16 @@ const CodeView = (() => {
     _convoBlueprint.config.llm_engine = model;
     const turnState = { gen: _gen, stopAsked: false };
     _turn = turnState;
+    // The agent may drive the shared browser this turn: a NICE chat reads
+    // through the server meanwhile.
+    if (typeof BrowserPanel !== 'undefined') BrowserPanel.lease('code');
     _lastThought = '';
     _paintSend();
     _paintWorking();
     let turn = null, failure = null;
     try { turn = await _convo.send(text); }
     catch (e) { failure = e; }
+    if (typeof BrowserPanel !== 'undefined') BrowserPanel.release('code');
     if (_turn === turnState) { _turn = null; _agentRun = null; }
     // The folder changed while this reply was on its way: it belongs to
     // a conversation that is gone.
