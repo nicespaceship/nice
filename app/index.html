@@ -78,6 +78,9 @@
   <symbol id="icon-devices" viewBox="0 0 24 24"><rect x="2" y="4" width="14" height="10" rx="1.5"/><path d="M6 18h6M9 14v4"/><rect x="16" y="9" width="6" height="11" rx="1.5"/></symbol>
   <symbol id="icon-external" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
   <symbol id="icon-chevron-right" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></symbol>
+  <symbol id="icon-chevron-left" viewBox="0 0 24 24"><polyline points="15 6 9 12 15 18"/></symbol>
+  <symbol id="icon-orchestrate" viewBox="0 0 24 24"><circle cx="12" cy="13" r="3"/><circle cx="12" cy="4" r="1.8"/><circle cx="4.5" cy="18.5" r="1.8"/><circle cx="19.5" cy="18.5" r="1.8"/><path d="M12 5.8V10M6 17.4l3.5-2.5M18 17.4l-3.5-2.5"/></symbol>
+  <symbol id="icon-code" viewBox="0 0 24 24"><polyline points="8 7 3 12 8 17"/><polyline points="16 7 21 12 16 17"/><line x1="13.5" y1="5" x2="10.5" y2="19"/></symbol>
   <symbol id="icon-chevron-down" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
   <symbol id="icon-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></symbol>
   <symbol id="icon-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
@@ -245,20 +248,46 @@
 
 <!-- ═══ SIDEBAR (Full-height, Claude/ChatGPT style) ═══ -->
 <aside class="app-sidebar" id="app-sidebar" role="navigation" aria-label="Main navigation">
-  <!-- Sidebar header: the open / close toggle on the left, the NICE / Code
-       switch on the right. Blueprints is off the switch while it is reworked
-       (Ben, 2026-11-28); the account menu still opens it, and its pages keep
-       their own sidebar. Collapsed, only the toggle shows. Themes
-       (#btn-hud, in the account menu) opens the HUD panel above the footer. -->
+  <!-- Sidebar header, laid out like Claude's: the open / close toggle and
+       back / forward on the left, the NICE / Code switch as two icons on the
+       right, each naming itself on hover (data-tip). Blueprints is off the
+       switch while it is reworked (Ben, 2026-11-28); the account menu still
+       opens it. Collapsed, only the toggle shows. Themes (#btn-hud, in the
+       account menu) opens the HUD panel above the footer. -->
   <div class="side-header">
-    <button type="button" class="side-theme-btn" id="app-sidebar-toggle" aria-controls="app-sidebar" aria-expanded="true" aria-label="Close sidebar" title="Close sidebar">
-      <svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-collapse"/></svg>
-    </button>
+    <div class="side-header-nav">
+      <button type="button" class="side-theme-btn" id="app-sidebar-toggle" aria-controls="app-sidebar" aria-expanded="true" aria-label="Close sidebar" data-tip="Close sidebar">
+        <svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-collapse"/></svg>
+      </button>
+      <button type="button" class="side-theme-btn side-history-btn" id="app-nav-back" aria-label="Back" data-tip="Back">
+        <svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-chevron-left"/></svg>
+      </button>
+      <button type="button" class="side-theme-btn side-history-btn" id="app-nav-forward" aria-label="Forward" data-tip="Forward">
+        <svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+      </button>
+    </div>
     <div class="app-mode" role="group" aria-label="Switch between NICE and Code">
-      <a href="#/" class="app-mode-btn is-on" data-home-link data-mode="nice">NICE</a>
-      <a href="#/code" class="app-mode-btn" id="app-mode-code" data-mode="code">Code</a>
+      <a href="#/" class="app-mode-btn is-on" data-home-link data-mode="nice" aria-label="NICE" data-tip="NICE">
+        <svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-orchestrate"/></svg>
+      </a>
+      <a href="#/code" class="app-mode-btn" id="app-mode-code" data-mode="code" aria-label="Code" data-tip="Code">
+        <svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-code"/></svg>
+      </a>
     </div>
   </div>
+
+  <!-- New chat and Search, as at the top of Claude's sidebar. NICE only for
+       now: Code's sidebar lists its folders. -->
+  <nav class="side-actions" aria-label="Chat actions">
+    <button type="button" class="side-link side-action" id="side-new-chat">
+      <svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><use href="#icon-plus"/></svg>
+      <span>New chat</span>
+    </button>
+    <button type="button" class="side-link side-action" id="side-search">
+      <svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><use href="#icon-search"/></svg>
+      <span>Search</span>
+    </button>
+  </nav>
 
   <!-- What the open mode lists, rendered by nice.js: NICE's projects and
        chats, Code's recent folders, or the spaceships in Blueprints. -->

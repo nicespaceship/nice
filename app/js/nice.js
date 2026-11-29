@@ -844,7 +844,7 @@ const NICE = (() => {
       const label = open ? 'Close sidebar' : 'Open sidebar';
       toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       toggle.setAttribute('aria-label', label);
-      toggle.title = label;
+      toggle.dataset.tip = label;
     };
     if (toggle) {
       toggle.addEventListener('click', (e) => {
@@ -859,6 +859,17 @@ const NICE = (() => {
       new MutationObserver(syncToggle).observe(sidebar, { attributes: true, attributeFilter: ['class'] });
       syncToggle();
     }
+    // Back and forward walk the app's own history, as the browser's do.
+    document.getElementById('app-nav-back')?.addEventListener('click', () => history.back());
+    document.getElementById('app-nav-forward')?.addEventListener('click', () => history.forward());
+    document.getElementById('side-new-chat')?.addEventListener('click', () => {
+      if (typeof NiceChatView !== 'undefined' && NiceChatView.newChat) NiceChatView.newChat(null);
+      else location.hash = '#/';
+      if (_isMobile()) sidebar.classList.remove('open');
+    });
+    document.getElementById('side-search')?.addEventListener('click', () => {
+      if (typeof CommandPalette !== 'undefined' && CommandPalette.open) CommandPalette.open();
+    });
     // NICE / Code switch: the mode the page on screen belongs to (a
     // Blueprints page has no button there for now, so neither lights).
     // NICE's own button keeps Router's aria-current (it is a home link).

@@ -1218,7 +1218,9 @@ h4 { font-size: var(--text-base); font-weight: var(--fw-medium); line-height: va
    turned to point out. */
 @media (min-width:769px) {
   .app-sidebar:not(.open) .side-header { justify-content:center; padding:0; }
-  .app-sidebar:not(.open) .app-mode { display:none; }
+  .app-sidebar:not(.open) .app-mode,
+  .app-sidebar:not(.open) .side-history-btn { display:none; }
+  .app-sidebar:not(.open) .side-actions { padding:4px 0; }
   .app-sidebar:not(.open) #app-sidebar-toggle .icon { transform:scaleX(-1); }
 }
 /* NICE / Code switch */
@@ -1227,7 +1229,7 @@ h4 { font-size: var(--text-base); font-weight: var(--fw-medium); line-height: va
   border-radius:10px; background:var(--surface2, var(--surface));
 }
 .app-mode-btn {
-  display:inline-flex; align-items:center; height:30px; padding:0 10px;
+  display:inline-flex; align-items:center; justify-content:center; height:30px; width:34px; padding:0;
   border:0; border-radius:8px; background:transparent;
   color:var(--text-muted); font-family:var(--font-b); font-size:var(--text-sm);
   font-weight:var(--fw-medium); line-height:1; text-decoration:none; cursor:pointer;
@@ -1244,6 +1246,29 @@ h4 { font-size: var(--text-base); font-weight: var(--fw-medium); line-height: va
 }
 .side-theme-btn:hover { color:var(--accent, var(--nav-text, var(--text))); }
 .side-theme-btn .icon { width:20px; height:20px; }
+.side-header-nav { display:flex; align-items:center; gap:0; }
+.side-history-btn { width:30px; }
+.side-history-btn .icon { width:18px; height:18px; }
+.app-mode-btn .icon { width:18px; height:18px; }
+/* Hover labels in the header, as in Claude: the name of an icon-only
+   button shows under it. The last button's label aligns to its right edge
+   so it stays inside the sidebar. */
+.side-header [data-tip] { position:relative; }
+.side-header [data-tip]:hover::after,
+.side-header [data-tip]:focus-visible::after {
+  content:attr(data-tip); position:absolute; top:calc(100% + 6px); left:50%; transform:translateX(-50%);
+  padding:4px 8px; border-radius:6px; white-space:nowrap; pointer-events:none; z-index:400;
+  background:var(--panel-bg, var(--surface)); color:var(--text); border:1px solid var(--border);
+  font-family:var(--font-b); font-size:var(--text-xs); font-weight:var(--fw-medium); line-height:var(--lh-snug);
+}
+.side-header .app-mode-btn:last-child[data-tip]:hover::after,
+.side-header .app-mode-btn:last-child[data-tip]:focus-visible::after { left:auto; right:0; transform:none; }
+.side-header-nav [data-tip]:first-child:hover::after,
+.side-header-nav [data-tip]:first-child:focus-visible::after { left:0; transform:none; }
+/* New chat and Search sit under the header in NICE, as in Claude. */
+.side-actions { display:flex; flex-direction:column; gap:2px; padding:4px 8px 8px; flex-shrink:0; }
+.side-action { width:100%; border:0; background:transparent; cursor:pointer; text-align:left; padding:8px 12px; }
+html:not([data-app-mode="nice"]) .side-actions { display:none; }
 
 /* The user's projects. They stay on the collapsed rail as marks; labels
    and the section title need the open width. The list is the part of the
