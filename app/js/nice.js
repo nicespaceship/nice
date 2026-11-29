@@ -859,7 +859,8 @@ const NICE = (() => {
       new MutationObserver(syncToggle).observe(sidebar, { attributes: true, attributeFilter: ['class'] });
       syncToggle();
     }
-    // NICE / Code / Blueprints switch: the mode the page on screen belongs to.
+    // NICE / Code switch: the mode the page on screen belongs to (a
+    // Blueprints page has no button there for now, so neither lights).
     // NICE's own button keeps Router's aria-current (it is a home link).
     const syncMode = () => {
       const mode = _modeOf();
