@@ -12,7 +12,7 @@ import AxeBuilder from '@axe-core/playwright';
  *   #/ship       → OutboxView ('Ship') — results waiting for review, approved, rejected; week view
  *   #/blueprints → BlueprintsView on its Blueprints tab
  *   #/bridge     → BlueprintsView ('Dashboard') — Schematic | Blueprints | Missions | Operations | Log
- *   #/security   → SecurityView ('Security') — Security | Integrations | Wallet
+ *   #/security   → SecurityView ('Security') — Security | Connections | Models | Wallet
  *   #/settings   → SettingsView ('Settings')
  *   #/theme-editor → ThemeCreatorView ('Theme Editor')
  *
@@ -85,12 +85,12 @@ test.describe('Smoke Tests', () => {
     for (const gone of ['#/space', '#/ship']) {
       await expect(sidebar.locator(`a[href="${gone}"]`)).toHaveCount(0);
     }
-    // Themes and Blueprints are rows in the account menu, above Integrations.
+    // Themes and Blueprints are rows in the account menu, above Connections.
     await expect(page.locator('.side-header #btn-hud')).toHaveCount(0);
     await page.locator('#side-more-btn').click();
     const rows = await page.locator('#side-popover .side-popover-item span:first-of-type').allTextContents();
     expect(rows.indexOf('Themes')).toBe(rows.indexOf('Blueprints') - 1);
-    expect(rows.indexOf('Blueprints')).toBe(rows.indexOf('Integrations') - 1);
+    expect(rows.indexOf('Blueprints')).toBe(rows.indexOf('Connections') - 1);
     // Themes closes the menu and opens the theme panel; a swatch switches.
     await page.locator('#side-popover .side-popover-item', { hasText: 'Themes' }).click();
     await expect(page.locator('#side-popover')).toBeHidden();
@@ -351,9 +351,10 @@ test.describe('Dashboard', () => {
     await expect(menu.locator('#side-menu-id')).toHaveText('Sign in');
     await expect(menu.locator('#btn-logout')).toBeHidden();
     await expect(menu.locator('.admin-only')).toBeHidden();
-    for (const label of ['Settings', 'Usage', 'Language', 'Get help', 'Integrations', 'Security', 'Get apps and extensions']) {
+    for (const label of ['Settings', 'Usage', 'Language', 'Get help', 'Connections', 'Security']) {
       await expect(menu.locator('.side-popover-item', { hasText: label }).first()).toBeVisible();
     }
+    await expect(menu.locator('.side-popover-item', { hasText: 'Get apps and extensions' })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
     await expect(button).toBeFocused();

@@ -2128,7 +2128,8 @@ const NICE = (() => {
 
     // Ecosystem routes (kept)
     Router.on('/connectors', _bridgeRedirect('#/bridge'));
-    Router.on('/integrations', { title: 'Integrations', render: () => { location.hash = '#/security?tab=integrations'; } });
+    Router.on('/integrations', { title: 'Connections', render: () => { location.hash = '#/security?tab=integrations'; } });
+    Router.on('/connections', { title: 'Connections', render: () => { location.hash = '#/security?tab=integrations'; } });
     Router.on('/vault', { title: 'Vault', render: () => { location.hash = '#/security?tab=vault'; } });
     Router.on('/security', SecurityView);
     if (typeof ModerationView !== 'undefined') Router.on('/moderation', ModerationView);

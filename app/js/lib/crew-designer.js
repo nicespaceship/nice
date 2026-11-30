@@ -410,7 +410,7 @@ Rules:
 
         <!-- Integrations -->
         ${_data.integrationsNeeded.length > 0 ? `
-          <div class="cd-section-label">Integrations Needed</div>
+          <div class="cd-section-label">Connections needed</div>
           <div class="cd-integrations">
             ${_data.integrationsNeeded.map(int => {
               const connected = _isIntegrationConnected(int);

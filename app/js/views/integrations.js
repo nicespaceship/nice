@@ -5,7 +5,7 @@
 ═══════════════════════════════════════════════════════════════════ */
 
 const IntegrationsView = (() => {
-  const title = 'Integrations';
+  const title = 'Connections';
   const _esc = Utils.esc;
 
   /* ── MCP Server Catalog ───────────────────────────────────────── */

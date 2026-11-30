@@ -144,7 +144,7 @@ const SecurityView = (() => {
           </button>
           <button class="security-tab ${_activeTab === 'integrations' ? 'security-tab--active' : ''}" data-sec-tab="integrations">
             <svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-integrations"/></svg>
-            Integrations
+            Connections
           </button>
           <button class="security-tab ${_activeTab === 'models' ? 'security-tab--active' : ''}" data-sec-tab="models">
             <svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-stations"/></svg>
@@ -191,7 +191,7 @@ const SecurityView = (() => {
     switch (_activeTab) {
       case 'integrations':
         if (typeof IntegrationsView !== 'undefined') IntegrationsView.render(container);
-        else container.innerHTML = '<p class="text-muted">Integrations module not loaded.</p>';
+        else container.innerHTML = '<p class="text-muted">Connections could not load.</p>';
         break;
       case 'models':
         if (typeof VaultView !== 'undefined') VaultView.render(container);
