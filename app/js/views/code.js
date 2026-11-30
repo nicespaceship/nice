@@ -60,6 +60,7 @@ const CodeView = (() => {
   let _convoBlueprint = null;
   let _turn = null;          // { gen, stopAsked } while a reply is on its way
   let _lastThought = '';     // the agent's text shown before its last tool call
+  let _attach = [];          // what the user picked in the browser, for the next message
 
   // Permissions, for this session
   let _mode = 'ask';
@@ -188,6 +189,7 @@ const CodeView = (() => {
     _gen++;
     _ws = ws;
     _thread = [];
+    _attach = [];
     _convo = null;
     _convoBlueprint = null;
     _lastThought = '';
@@ -230,6 +232,7 @@ const CodeView = (() => {
           </header>
           <div class="code-thread" id="code-thread" role="log" aria-live="polite" aria-label="Messages"></div>
           <form class="code-prompt" id="code-prompt">
+            <div class="nc-files" id="code-files">${_attachHTML()}</div>
             <textarea id="code-input" rows="1" placeholder="${_attr('Ask Code to do something in ' + _ws.name)}" aria-label="Message Code"></textarea>
             <div class="code-prompt-bar">
               <div class="code-prompt-opts">
@@ -290,6 +293,13 @@ const CodeView = (() => {
     const form = el.querySelector('#code-prompt');
     const input = el.querySelector('#code-input');
     form.addEventListener('submit', (e) => { e.preventDefault(); _busyNow() ? _stop() : _send(); });
+    el.querySelector('#code-files').addEventListener('click', (e) => {
+      const x = e.target.closest('[data-unattach]');
+      if (!x) return;
+      _attach = _attach.filter(f => f.id !== x.dataset.unattach);
+      _paintAttach();
+      input.focus();
+    });
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!_busyNow()) _send(); }
     });
@@ -390,16 +400,46 @@ const CodeView = (() => {
     ].join('\n');
   }
 
+  // The chips for what goes with the next message (the chat's chip style).
+  function _attachHTML() {
+    return _attach.map(f => `<span class="nc-file"><span class="nc-file-name">${_esc(f.name)}</span><button type="button" class="nc-file-x" data-unattach="${_attr(f.id)}" aria-label="${_attr('Remove ' + f.name)}">${Utils.icon('x', 'icon-xs')}</button></span>`).join('');
+  }
+  function _paintAttach() {
+    const box = _el && _el.querySelector('#code-files');
+    if (box) box.innerHTML = _attachHTML();
+  }
+  let _attachSeq = 0;
+  function _addPicked(result) {
+    const add = typeof BrowserPanel !== 'undefined' ? BrowserPanel.pickFiles(result) : [];
+    if (!add.length || !_el) return;
+    const max = typeof AttachmentUtils !== 'undefined' ? AttachmentUtils.MAX_COUNT : 4;
+    if (_attach.length + add.length > max) { _addMsg({ role: 'note', text: `Up to ${max} files go with a message. Send these first, or remove one to add what you picked.` }); return; }
+    for (const f of add) _attach.push({ id: 'a' + (++_attachSeq), ...f });
+    _paintAttach();
+    const input = _el.querySelector('#code-input');
+    if (input) input.focus();
+  }
+  // A model La Forge knows can't see images: the screenshot can't go.
+  function _cantSee(model) {
+    if (!_attach.some(f => f.kind === 'image') || _isOwnKey(model)) return false;
+    const entry = typeof ModelCatalog !== 'undefined' && ModelCatalog.getById ? ModelCatalog.getById(model) : null;
+    return !!(entry && entry.vision === false);
+  }
+
   async function _send() {
     const input = _el && _el.querySelector('#code-input');
     if (!input) return;
     const text = input.value.trim();
     if (!text || _busyNow()) return;
+    const model = (_el.querySelector('#code-model') || {}).value || 'gemini-2-5-flash';
+    if (_cantSee(model)) {
+      _addMsg({ role: 'note', text: 'This model can\'t see the screenshot. Pick a model that reads images, or remove it.' });
+      return;
+    }
     input.value = '';
     input.style.height = 'auto';
-    _addMsg({ role: 'user', text });
+    _addMsg({ role: 'user', text, ...(_attach.length ? { files: _attach.map(f => f.name) } : {}) });
 
-    const model = (_el.querySelector('#code-model') || {}).value || 'gemini-2-5-flash';
     const user = typeof State !== 'undefined' ? State.get('user') : null;
     if (!user && !_isOwnKey(model)) {
       _addMsg({ role: 'note', text: 'La Forge\'s hosted models need a La Forge account. Sign in, or add your own API key (the key button above) and pick one of its models.' });
@@ -424,13 +464,17 @@ const CodeView = (() => {
     }
 
     _convoBlueprint.config.llm_engine = model;
+    // What was picked goes with this message once it really goes out.
+    const files = _attach;
+    _attach = [];
+    _paintAttach();
     const turnState = { gen: _gen, stopAsked: false };
     _turn = turnState;
     _lastThought = '';
     _paintSend();
     _paintWorking();
     let turn = null, failure = null;
-    try { turn = await _convo.send(text); }
+    try { turn = await (files.length ? _convo.send(text + '\n\n(Attached: ' + files.map(f => f.name).join(', ') + ')', files) : _convo.send(text)); }
     catch (e) { failure = e; }
     if (_turn === turnState) { _turn = null; _agentRun = null; }
     // The folder changed while this reply was on its way: it belongs to
@@ -663,7 +707,7 @@ const CodeView = (() => {
   }
 
   function _msgHTML(m) {
-    if (m.role === 'user') return `<div class="code-msg code-msg-user">${_esc(m.text)}</div>`;
+    if (m.role === 'user') return `<div class="code-msg code-msg-user">${_esc(m.text)}${(m.files || []).length ? `<span class="code-msg-files">${_esc('Attached: ' + m.files.join(', '))}</span>` : ''}</div>`;
     if (m.role === 'note') return `<div class="code-msg code-msg-note">${_esc(m.text)}</div>`;
     if (m.role === 'tool') {
       const dot = { ok: 'dot-g', error: 'dot-r', denied: 'dot-r', stopped: 'dot-r' }[m.status] || 'dot-i';
@@ -748,6 +792,7 @@ const CodeView = (() => {
       emptyText: 'Nothing is open. Type an address above, or ask Code to open a page.',
       clip: '.code-panel',
       isShown: () => { const s = _panelState(); return !!_el && s.open && s.tab === 'browser'; },
+      onPick: _addPicked,
     });
   }
 

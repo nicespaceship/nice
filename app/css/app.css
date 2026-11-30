@@ -11156,6 +11156,7 @@ body.preview-active .nice-ai {
   align-self:flex-end; max-width:80%; padding:10px 14px; border-radius:calc(var(--radius) * 1.2);
   background:var(--surface); white-space:pre-wrap;
 }
+.code-msg-files { display:block; margin-top:4px; color:var(--text-muted); font-size:var(--text-xs); }
 .code-msg-note, .code-msg-working { color:var(--text-muted); font-size:var(--text-sm); }
 .code-working-line { display:flex; align-items:center; gap:8px; }
 .code-working-out,
@@ -11298,6 +11299,8 @@ body.preview-active .nice-ai {
 }
 .web-pane-btn:hover { background:var(--tint, var(--surface)); color:var(--text); }
 .web-pane-btn[aria-disabled="true"] { opacity:.4; cursor:default; }
+/* Picking in the page: pressed while the page's toolbar is up. */
+.web-pane-pick[aria-pressed="true"] { background:var(--tint, var(--surface)); color:var(--text); }
 .web-pane-fwd .icon { transform:scaleX(-1); }
 .web-pane .web-pane-bar input,
 .web-pane .web-pane-bar input:focus {

@@ -1136,7 +1136,8 @@ const AgentExecutor = (() => {
      latest MAX_TOOL_IMAGES; a model that can't see images gets a line of
      text instead, and so does a reply that called the tool in text form.
      A model ModelCatalog doesn't know counts as blind: safe, if quiet. A model on the user's own key counts as seeing: the
-     desktop host knows each provider's models and leaves images out there. */
+     desktop host knows each provider's models and leaves images out there.
+     With keepToolTurns, images the user attached count the same way. */
   const MAX_TOOL_IMAGES = 2;
   const _IMAGE_GONE = '[An earlier screenshot was left out to save space.]';
   const _IMAGE_TEXT_PATH = '[A screenshot was taken, but replies written as text cannot carry images. Use browser_read for the page as text.]';
@@ -1336,6 +1337,12 @@ const AgentExecutor = (() => {
       // Attachments ride the user turn as multimodal parts; the plain text
       // was logged to ship_log above.
       const userTurn = { role: 'user', content: AttachmentUtils.buildUserContent(userMessage, attachments) };
+      // A conversation that keeps its turns (Code) treats the user's own
+      // images as it does screenshots from tools: only the latest few go to
+      // each call, and a model that can't see gets a line of text instead.
+      if (opts.keepToolTurns && Array.isArray(userTurn.content)) {
+        userTurn.content.forEach(p => { if (p && p.type === 'image_url') p._toolImage = true; });
+      }
       history.push(userTurn);
 
       const maxSteps = opts.maxSteps || 5;

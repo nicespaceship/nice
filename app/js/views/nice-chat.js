@@ -417,6 +417,22 @@ const NiceChatView = (() => {
     await Promise.all(reads);
   }
 
+  // What the user picked or marked in the browser goes with the next
+  // prompt, as files: the screenshot and the element's details.
+  function _addPicked(result) {
+    if (!_el || !_route) return;
+    const add = BrowserPanel.pickFiles(result);
+    if (!add.length) return;
+    const place = _place();
+    const staged = _files[place] = _files[place] || [];
+    const max = AttachmentUtils.MAX_COUNT;
+    if (staged.length + add.length > max) { _tell(`Up to ${max} files a message`, 'Send these first, or remove one to add what you picked.'); return; }
+    for (const f of add) staged.push({ id: 'f' + (++_fileSeq), ...f });
+    _paintFiles();
+    const input = _el.querySelector('#nc-input');
+    if (input) input.focus();
+  }
+
   function _paintFiles() {
     const box = _el && _el.querySelector('#nc-files');
     if (box) box.innerHTML = _filesHTML();
@@ -1007,6 +1023,7 @@ const NiceChatView = (() => {
       emptyText: 'Nothing is open. Type an address above.',
       clip: '.nc-side',
       isShown: () => !!_el && _sideOpen && _sideLive && !!_el.querySelector('.nc-side'),
+      onPick: _addPicked,
     });
   }
 
