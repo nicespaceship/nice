@@ -26,6 +26,7 @@ const NiceChatView = (() => {
   let _sideOpen = false;    // the Browser panel beside a chat
   let _webPane = null;      // BrowserPanel mounted in it (desktop app)
   let _sideLive = false;    // desktop: the panel shows the shared browser, not the page text
+  let _sideFrame = false;   // website: the panel shows the page itself in a sandboxed frame, where the page allows it
   let _sideUrl = null;      // the page the user opened in the panel (a source), over the one read last
   let _sideReading = null;  // web: the source being read for the panel
   let _sideError = null;    // web: { url, message } when it couldn't be read
@@ -323,6 +324,8 @@ const NiceChatView = (() => {
     else if (btn.dataset.act === 'side-close') _setSide(false);
     else if (btn.dataset.act === 'side-live') _setLive(true);
     else if (btn.dataset.act === 'side-text') _setLive(false);
+    else if (btn.dataset.act === 'side-frame') _setFrame(true);
+    else if (btn.dataset.act === 'side-unframe') _setFrame(false);
     else if (btn.dataset.act === 'unfile') {
       const place = _place();
       _files[place] = (_files[place] || []).filter(f => f.id !== btn.dataset.id);
@@ -809,19 +812,48 @@ const NiceChatView = (() => {
   function _sideHTML() {
     const url = _shownUrl();
     const live = _desk() && _sideLive;
+    const framed = _framedPage(url);
+    const frameAct = framed ? `<button type="button" class="nc-side-act" data-act="side-unframe">Page text</button>`
+      : !_desk() && _canFrame(url) ? `<button type="button" class="nc-side-act" data-act="side-frame">Live view</button>` : '';
     const act = live
       ? `<button type="button" class="nc-side-act" data-act="side-text">Page text</button>`
       : url ? (_desk()
         ? `<button type="button" class="nc-side-act" data-act="side-live">Open in browser</button>`
-        : `<a class="nc-side-act" href="${_attr(url)}" target="_blank" rel="noopener noreferrer">Open in a new tab</a>`)
+        : `${frameAct}<a class="nc-side-act" href="${_attr(url)}" target="_blank" rel="noopener noreferrer">Open in a new tab</a>`)
       : '';
     return `<aside class="nc-side" aria-label="Browser">
       <div class="nc-side-head">
         <span class="nc-side-title">Browser</span>
         <span class="nc-side-acts">${act}<button type="button" class="nc-btn" data-act="side-close" aria-label="Close the browser" title="Close">${Utils.icon('x', 'icon-sm')}</button></span>
       </div>
-      <div class="nc-side-body" id="nc-side-body">${live ? '' : _readerHTML(url)}</div>
+      <div class="nc-side-body" id="nc-side-body">${live ? '' : framed ? _frameHTML(framed) : _readerHTML(url)}</div>
     </aside>`;
+  }
+
+  // Website: the page a source opened, as its site draws it, when its own
+  // headers allow framing (browser-proxy says so). Sandboxed without its
+  // origin: no cookies, storage or sign-ins, nothing it can reach of La
+  // Forge, no referrer and no device permissions. The text stays what the
+  // model reads.
+  function _canFrame(url) {
+    if (!url || !/^https:\/\//i.test(url)) return false;
+    const page = (typeof ChatBrowse !== 'undefined' ? ChatBrowse.page(url) : null) || _keptPage(url);
+    return !!(page && page.frameable);
+  }
+
+  function _framedPage(url) {
+    return !_desk() && _sideFrame && _canFrame(url) ? url : null;
+  }
+
+  function _frameHTML(url) {
+    return `<iframe class="nc-frame" src="${_attr(url)}" title="${_attr('The page at ' + url)}" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" allow="" loading="lazy"></iframe>`;
+  }
+
+  function _setFrame(on) {
+    if (!_el || !_sideOpen || _desk()) return;
+    _sideFrame = on;
+    const side = _el.querySelector('.nc-side');
+    if (side) side.outerHTML = _sideHTML();
   }
 
   function _readerHTML(url) {
@@ -976,7 +1008,7 @@ const NiceChatView = (() => {
         steps.push(ChatBrowse.describe('read_page', { url: p.url }));
         ChatStore.updateMessage(chatId, replyId, { steps });
         _pageRead(chatId);
-        pages.push({ url: p.url, ...(p.url !== url ? { from: url } : {}), title: p.title, text: String(p.text || '').slice(0, LINKED_TEXT) });
+        pages.push({ url: p.url, ...(p.url !== url ? { from: url } : {}), title: p.title, text: String(p.text || '').slice(0, LINKED_TEXT), ...(p.frameable ? { frameable: true } : {}) });
       } catch (e) {
         pages.push({ url, error: (e && e.message) || String(e) });
       }

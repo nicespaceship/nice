@@ -76,14 +76,14 @@ const ChatBrowse = (() => {
     const url = _norm(_url(raw));
     if (!_mayRead(scope, url)) throw new Error('Only an address from the user\'s messages can be read.');
     const p = await _server()(url);
-    const page = { url: p.url || url, title: p.title || '', text: String(p.text || '') };
+    const page = { url: p.url || url, title: p.title || '', text: String(p.text || ''), frameable: p.frameable === true };
     scope.allow([page.url, ...(p.links || [])], page.url);
     _last = page;
     _pages.set(url, page);
     if (page.url !== url) _pages.set(_norm(page.url), page);
     const text = page.text.length > TEXT_MAX ? page.text.slice(0, TEXT_MAX) + '\n… [the rest of the page is cut]' : page.text;
     const links = (p.links || []).map(l => { try { return _norm(new URL(typeof l === 'string' ? l : (l && l.href), page.url).href); } catch { return null; } }).filter(h => h && /^https?:/.test(h)).slice(0, 30);
-    return { note: NOTE, url: page.url, title: page.title, text, links };
+    return { note: NOTE, url: page.url, title: page.title, text, links, frameable: page.frameable };
   }
 
   // What a call did, for the reply's step lines: { kind, title, url? }.

@@ -683,6 +683,42 @@ describe('NiceChatView web search', () => {
     expect(el.querySelector('.nc-reader-title').textContent).toBe('Bills');
   });
 
+  it('shows a framable source live in a sandboxed frame, and only that kind', async () => {
+    mount('/');
+    el.querySelector('#nc-browse').click();
+    const read = new Map();
+    const pages = { 'https://ok.test/a': true, 'https://no.test/b': false };
+    ChatBrowse.read = vi.fn(async (url) => { const p = { url, title: 'T ' + url, text: 'Body', frameable: pages[url] }; read.set(url, p); return p; });
+    ChatBrowse.page = (url) => read.get(url) || null;
+    replies = [{ text: 'Answer', done: true, search: { citations: [{ url: 'https://ok.test/a', title: 'A' }, { url: 'https://no.test/b', title: 'B' }] } }];
+    type('Cats?');
+    send();
+    await settle();
+    const source = (i) => el.querySelectorAll('.nc-sources-list a')[i].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    source(0);
+    await settle();
+    el.querySelector('[data-act="side-frame"]').click();
+    const frame = el.querySelector('.nc-side iframe.nc-frame');
+    expect(frame.getAttribute('src')).toBe('https://ok.test/a');
+    const sandbox = frame.getAttribute('sandbox').split(/\s+/);
+    expect(sandbox).toContain('allow-scripts');
+    expect(sandbox).not.toContain('allow-same-origin');
+    expect(frame.getAttribute('referrerpolicy')).toBe('no-referrer');
+    expect(el.querySelector('.nc-reader')).toBeNull();
+    // The next source keeps the choice, and reads as text where it can't be framed.
+    source(1);
+    await settle();
+    expect(el.querySelector('.nc-side iframe')).toBeNull();
+    expect(el.querySelector('[data-act="side-frame"]')).toBeNull();
+    expect(el.querySelector('.nc-reader-title').textContent).toBe('T https://no.test/b');
+    source(0);
+    await settle();
+    expect(el.querySelector('.nc-side iframe.nc-frame')).not.toBeNull();
+    el.querySelector('[data-act="side-unframe"]').click();
+    expect(el.querySelector('.nc-side iframe')).toBeNull();
+    expect(el.querySelector('.nc-reader-title').textContent).toBe('T https://ok.test/a');
+  });
+
   it('says when a source couldn\'t be read', async () => {
     mount('/');
     el.querySelector('#nc-browse').click();
