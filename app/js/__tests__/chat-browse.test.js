@@ -31,6 +31,15 @@ describe('ChatBrowse.read', () => {
     expect(ChatBrowse.page('https://example.com/a#top').title).toBe('Server copy');
   });
 
+  it('keeps whether the server says the page may be framed, true only when it says so', async () => {
+    ChatBrowse.allow(['https://ok.test/', 'https://no.test/', 'https://quiet.test/']);
+    fetchPage.mockImplementation(async (url) => ({ url, title: 'T', text: 'x', links: [], frameable: url.includes('ok') ? true : url.includes('no') ? false : 'yes' }));
+    expect((await ChatBrowse.read('https://ok.test/')).frameable).toBe(true);
+    expect((await ChatBrowse.read('https://no.test/')).frameable).toBe(false);
+    expect((await ChatBrowse.read('https://quiet.test/')).frameable).toBe(false);
+    expect(ChatBrowse.page('https://ok.test/').frameable).toBe(true);
+  });
+
   it('refuses an address nobody gave it, so it can\'t carry the chat off', async () => {
     ChatBrowse.allow(['https://example.com/a']);
     await expect(ChatBrowse.read('https://evil.test/?d=secret')).rejects.toThrow('an address from the user');

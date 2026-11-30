@@ -688,7 +688,11 @@ test.describe('Dashboard', () => {
 
   test('home view has no JS errors', async ({ page }) => {
     const errors = [];
-    page.on('pageerror', (e) => errors.push(e.message));
+    // Playwright blocks service workers (playwright.config.js) with a script
+    // it runs in every frame; in the sandboxed preview frame (no
+    // allow-same-origin) that script's own serviceWorker read throws. It is
+    // the harness's error, not the app's.
+    page.on('pageerror', (e) => { if (!/serviceWorker.*sandboxed/.test(e.message)) errors.push(e.message); });
     await waitForApp(page);
     await page.waitForTimeout(2000);
     expect(errors.length).toBe(0);

@@ -11508,11 +11508,13 @@ body.preview-active .nice-ai {
 .nc-head-btn:hover, .nc-head-btn[aria-pressed="true"] { color:var(--text); background:var(--tint, var(--surface)); }
 .nc-side { display:flex; flex-direction:column; flex-shrink:0; width:min(46%, 640px); min-width:320px; border-left:1px solid var(--border); background:var(--bg); }
 .nc-side-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-shrink:0; padding:9px 12px; border-bottom:1px solid var(--border); }
-.nc-side-title { color:var(--text); font-size:var(--text-sm); font-weight:var(--fw-medium); }
-.nc-side-acts { display:flex; align-items:center; gap:8px; }
-.nc-side-act { padding:5px 10px; border:1px solid var(--border); border-radius:calc(var(--radius) * .75); background:transparent; color:var(--text); font-family:var(--font-b); font-size:var(--text-xs); text-decoration:none; cursor:pointer; }
+.nc-side-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text); font-size:var(--text-sm); font-weight:var(--fw-medium); }
+.nc-side-acts { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+.nc-side-act { white-space:nowrap; padding:5px 10px; border:1px solid var(--border); border-radius:calc(var(--radius) * .75); background:transparent; color:var(--text); font-family:var(--font-b); font-size:var(--text-xs); text-decoration:none; cursor:pointer; }
 .nc-side-act:hover { border-color:var(--border-hi, var(--text-muted)); }
 .nc-side-body { flex:1; min-height:0; display:flex; flex-direction:column; overflow-y:auto; }
+.nc-side-host { font-weight:var(--fw-regular); }
+.nc-frame { flex:1; width:100%; min-height:0; border:0; color-scheme:light; background:Canvas; }
 .nc-reader { padding:16px 20px 32px; color:var(--text); font-size:var(--text-sm); line-height:var(--lh-base); overflow-wrap:anywhere; }
 .nc-reader-title { margin:0 0 4px; font-size:var(--text-lg); font-weight:var(--fw-bold); line-height:var(--lh-snug); }
 .nc-reader-url { display:block; margin:0 0 16px; color:var(--text-muted); font-size:var(--text-xs); }
