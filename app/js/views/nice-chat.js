@@ -868,14 +868,19 @@ const NiceChatView = (() => {
   // over http, anything else that looks like a host over https; http and
   // https only, and never with a user name or password in it.
   const LOCAL_HOST = /^(localhost|127(?:\.\d{1,3}){3}|\[::1\]|[a-z0-9-]+\.localhost)(:\d+)?$/i;
+  // Schemes known not to be web pages, named so "mailto:me@x.com" reads as
+  // a scheme while "me:pw@x.com" still reads as a user name and password.
+  const OTHER_SCHEME = /^(mailto|tel|sms|facetime|webcal|file|ftp|ws|wss|data|blob|javascript|about|view-source|chrome|intent|geo|magnet|news|irc|ssh|git):/i;
   function _toAddress(raw) {
     let text = String(raw == null ? '' : raw).trim();
     const no = { error: 'Type a web address, like example.com.' };
     if (!text || /\s/.test(text)) return no;
+    const web = { error: 'Only http and https addresses open here.' };
+    if (OTHER_SCHEME.test(text)) return web;
     const creds = { error: "Addresses with a user name or password don't open here." };
     if (/^(?:[a-z][a-z0-9+.-]*:\/\/)?[^/?#]*@/i.test(text)) return creds;
     if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) {
-      if (/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(text) && !LOCAL_HOST.test(text.split(/[/?#]/)[0])) return { error: 'Only http and https addresses open here.' };
+      if (/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(text) && !LOCAL_HOST.test(text.split(/[/?#]/)[0])) return web;
       const host = text.split(/[/?#]/)[0];
       if (LOCAL_HOST.test(host)) text = 'http://' + text;
       else if (/^[^/?#]+\.[a-z]{2,}(:\d+)?$/i.test(host) || /^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(host)) text = 'https://' + text;
@@ -883,7 +888,7 @@ const NiceChatView = (() => {
     }
     let u;
     try { u = new URL(text); } catch { return no; }
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return { error: 'Only http and https addresses open here.' };
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return web;
     if (u.username || u.password) return creds;
     if (!u.hostname) return no;
     return { url: u.href };

@@ -808,7 +808,7 @@ describe('NiceChatView web search', () => {
     await go('localhost:3000');
     expect(ChatBrowse.read).toHaveBeenLastCalledWith('http://localhost:3000/', lastSession);
     const calls = ChatBrowse.read.mock.calls.length;
-    for (const [bad, why] of [['javascript:x', 'Only http'], ['https://me:pw@bank.test/', 'user name'], ['me:pw@bank.test', 'user name'], ['not an address', 'web address'], ['data:text/html,hi', 'Only http']]) {
+    for (const [bad, why] of [['javascript:x', 'Only http'], ['https://me:pw@bank.test/', 'user name'], ['me:pw@bank.test', 'user name'], ['not an address', 'web address'], ['data:text/html,hi', 'Only http'], ['mailto:me@bank.test', 'Only http'], ['ftp://me@bank.test/', 'Only http'], ['tel:+15551234567', 'Only http']]) {
       await go(bad);
       expect(el.querySelector('.nc-side-notice').textContent).toContain(why);
     }
@@ -822,6 +822,30 @@ describe('NiceChatView web search', () => {
     await settle();
     expect(el.querySelector('#nc-side-url').value).toBe('https://one.test/');
     expect(el.querySelector('[data-act="side-back"]').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('opens hosts that start with a scheme\'s name, and refuses that scheme itself', async () => {
+    mount('/');
+    el.querySelector('#nc-browse').click();
+    ChatBrowse.read = vi.fn(async (url) => ({ url, title: 'T', text: 'Body' }));
+    ChatBrowse.page = () => null;
+    replies = [{ text: 'Answer', done: true, search: { citations: [{ url: 'https://one.test/', title: 'A' }] } }];
+    type('Cats?');
+    send();
+    await settle();
+    el.querySelector('.nc-sources-list a').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await settle();
+    const go = async (text) => {
+      el.querySelector('#nc-side-url').value = text;
+      el.querySelector('#nc-side-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await settle();
+    };
+    for (const [typed, url] of [['news.ycombinator.com', 'https://news.ycombinator.com/'], ['about.me', 'https://about.me/'], ['ssh.example.com:22', 'https://ssh.example.com:22/'], ['mailto.example.com/a@b', 'https://mailto.example.com/a@b']]) {
+      await go(typed);
+      expect(ChatBrowse.read).toHaveBeenLastCalledWith(url, expect.anything());
+    }
+    await go('git:pw@bank.test');
+    expect(el.querySelector('.nc-side-notice').textContent).toContain('Only http');
   });
 
   it('keeps what the user is typing in the address bar when the panel redraws, and Escape puts the address back', async () => {
