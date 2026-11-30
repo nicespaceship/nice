@@ -1232,6 +1232,35 @@ describe('CodeView on your own API keys', () => {
   });
 });
 
+describe('CodeView Files shortcut', () => {
+  it('opens and closes the Files panel with ⇧⌘F (Ctrl+Shift+F off the Mac), and names it on the button', async () => {
+    const { el } = await openWorkspace({ 'a.js': 'x' });
+    const mac = /Mac/i.test(navigator.platform || '');
+    const btn = el.querySelector('[data-panel="files"]');
+    expect(btn.title).toBe(mac ? 'Files ⇧⌘F' : 'Files Ctrl+Shift+F');
+    const press = (o) => { const e = new KeyboardEvent('keydown', { key: 'F', shiftKey: true, metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true, ...o }); document.dispatchEvent(e); return e; };
+    const open = () => !el.querySelector('.code-view').classList.contains('code-panel-closed');
+    el.querySelector('[data-panel="terminal"]').click();
+    await flush();
+    const e = press();
+    await flush();
+    expect(e.defaultPrevented).toBe(true);
+    expect(btn.getAttribute('aria-pressed')).toBe('true');
+    expect(open()).toBe(true);
+    press();
+    await flush();
+    expect(open()).toBe(false);
+    press({ shiftKey: false });
+    press({ altKey: true });
+    press({ repeat: true });
+    await flush();
+    expect(open()).toBe(false);
+    CodeView.destroy();
+    press();
+    expect(open()).toBe(false);
+  });
+});
+
 describe('CodeView browser', () => {
   /* A fake window.NiceDesktop.browser shaped like desktop/preload.js. */
   function fakeBrowser() {

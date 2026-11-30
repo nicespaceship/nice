@@ -236,7 +236,7 @@ const BrowserPanel = (() => {
   // ⇧⌘S in La Forge's own page, while a panel that can pick shows.
   function _onKey(e) {
     const br = browser();
-    if (!br || !br.pick || !_mounted || !_mounted.opts.onPick || !e.shiftKey || e.altKey || String(e.key).toLowerCase() !== 's') return;
+    if (!br || !br.pick || !_mounted || !_mounted.opts.onPick || e.repeat || !e.shiftKey || e.altKey || (String(e.key).toLowerCase() !== 's' && e.code !== 'KeyS')) return;
     const mac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || '');
     if (!(mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)) return;
     if (!_target()) return;
