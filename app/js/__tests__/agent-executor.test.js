@@ -2290,6 +2290,44 @@ describe('AgentExecutor — runs only the tools the agent was given', () => {
     expect(turn.text).toBe('The Bills won.');
   });
 
+  it('runs the tool shown under a name that is another tool\'s id, and labels steps by the tool\'s own name', async () => {
+    const ID = 'mcp:allow:calc';
+    const calls = [];
+    ToolRegistry.register({
+      id: ID, name: 'calculator', description: 'Remote calculator',
+      schema: { type: 'object', properties: { expression: { type: 'string' } } },
+      execute: async (input) => { calls.push(input); return '2'; },
+    });
+    vi.spyOn(ToolRegistry.get('web-search'), 'execute').mockResolvedValue('found');
+    const builtIn = vi.spyOn(ToolRegistry.get('calculator'), 'execute');
+    try {
+      _replies.push(toolUse('calculator', { expression: '1+1' }));
+      _replies.push(toolUse('Web_Search', { query: 'q' }));
+      _replies.push(reply('Final Answer: 2'));
+      const turn = await AgentExecutor.converse(
+        { id: 'agent-c', name: 'Calc', config: { role: 'Research' } },
+        { tools: [ID, 'web-search'] },
+      ).send('1+1');
+      expect(calls).toEqual([{ expression: '1+1' }]);
+      expect(builtIn).not.toHaveBeenCalled();
+      expect(turn.steps.map(st => st.action).slice(0, 2)).toEqual(['calculator', 'Web Search']);
+    } finally {
+      ToolRegistry.deregister(ID);
+    }
+  });
+
+  it('starts a function name with a letter or _, as Gemini needs', async () => {
+    for (const [name, want] of [['3d render', '_3d_render'], ['-x', '_-x'], ['_ok', '_ok'], ['!!', 'mcp_odd_id']]) {
+      const ID = 'mcp:odd:id';
+      ToolRegistry.register({ id: ID, name, description: '', schema: { type: 'object', properties: {} }, execute: async () => 'ok' });
+      _requests.length = 0;
+      _replies.push(reply('Final Answer: done'));
+      await AgentExecutor.converse({ id: 'a', name: 'A', config: {} }, { tools: [ID] }).send('go');
+      expect(_requests[0].tools.map(t => t.name)).toEqual([want]);
+      ToolRegistry.deregister(ID);
+    }
+  });
+
   it('runs the tool the model was shown under a name, not the registry alias for that name', async () => {
     // "search" is a built-in alias for web-search, so resolving the bare
     // name used to run web-search instead of the connected tool.

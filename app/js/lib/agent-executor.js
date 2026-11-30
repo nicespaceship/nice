@@ -296,10 +296,15 @@ const AgentExecutor = (() => {
   }
 
   // A tool's name as a function name: what Anthropic, Gemini and the
-  // OpenAI-style APIs all accept (^[a-zA-Z0-9_-]{1,64}$).
+  // OpenAI-style APIs all accept (letters, digits, _ and -, at most 64,
+  // starting with a letter or _ for Gemini).
   function _callName(tool) {
-    const clean = s => String(s || '').trim().replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 64);
-    return clean(tool.name) || clean(tool.id) || 'tool';
+    const clean = s => {
+      const c = String(s || '').trim().replace(/[^A-Za-z0-9_-]+/g, '_');
+      return /^[A-Za-z0-9-]/.test(c) && !/^[A-Za-z]/.test(c) ? ('_' + c).slice(0, 64) : c.slice(0, 64);
+    };
+    const name = clean(tool.name);
+    return (name && name !== '_' ? name : '') || clean(tool.id) || 'tool';
   }
 
   /* The id of the tool a reply asks for, or null when this agent was not
@@ -405,6 +410,10 @@ const AgentExecutor = (() => {
           let wasStopped = false;
           let stepImages = [];
           const toolId = _allowedToolId(block.name, allowedTools);
+          // The tool's own name for people (approval prompts, step lines);
+          // block.name is the function name the model was shown.
+          const shownTool = toolId && typeof ToolRegistry !== 'undefined' && ToolRegistry.get(toolId);
+          const label = (shownTool && shownTool.name) || block.name;
           if (!toolId) {
             // Never run, but answered, so the model can carry on without it.
             observation = 'Error: tool "' + block.name + '" is not available to this agent';
@@ -414,7 +423,7 @@ const AgentExecutor = (() => {
               const raw = await ToolRegistry.execute(toolId, block.input || {}, {
                 approvalMode:     opts && opts.approvalMode,
                 onApprovalNeeded: opts && opts.onApprovalNeeded,
-                toolLabel:        block.name,
+                toolLabel:        label,
                 thought:          combinedText,
                 stepIndex:        stepIdx + 1,
                 toolContext:      opts && opts.toolContext,
@@ -450,7 +459,7 @@ const AgentExecutor = (() => {
           const step = {
             index: stepIdx,
             thought: combinedText,
-            action: block.name,
+            action: label,
             actionInput: block.input || {},
             observation,
             ...(stepImages.length ? { images: stepImages } : {}),
