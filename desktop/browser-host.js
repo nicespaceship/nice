@@ -34,6 +34,11 @@ const ELEMENTS_MAX = 250;              // interactive elements listed per read
 const CONSOLE_MAX = 200;
 const SHOT_MAX_WIDTH = 1280;           // screenshots wider than this are scaled down
 const SHOT_JPEG_QUALITY = 70;
+const PICK_TIMEOUT_MS = 10 * 60 * 1000;  // a pick nobody finishes ends on its own
+const PICK_PAINT_MS = 150;            // after the toolbar goes, before the screenshot
+const AGENT_INPUT_HOLD_MS = 300;       // how long the agent's input stays its own (see _asAgent)
+const PICK_HTML_MAX = 6000;            // characters of the picked element's HTML
+const PICK_TEXT_MAX = 600;
 const DEFAULT_SIZE = { width: 1024, height: 768 };
 const SHOW_WAIT_MS = 3000;             // how long input waits for the browser's first showing
 
@@ -243,6 +248,236 @@ function pageScroll(args) {
   return { y: Math.round(W.scrollY), height: Math.round(document.documentElement.scrollHeight), view: Math.round(W.innerHeight) };
 }
 
+// The user points at an element, or marks the page up, for the prompt:
+// a toolbar and a layer over the page, in a closed shadow root the page's
+// scripts can't look into. Only the user's own input counts (isTrusted),
+// so the page can't pick for them. Resolves with the element picked (its
+// selector, HTML, styles, size), { marks: true } when only marks are sent,
+// or { cancelled: true }; the marks and the picked outline stay on screen
+// for the host's screenshot until pageUnpick.
+function pagePick(args) {
+  const W = window, D = document;
+  if (W.__nicePick) W.__nicePick.cancel();
+  const INK = '#e5484d', BLUE = '#2563eb';
+  const htmlMax = args.htmlMax || 6000, textMax = args.textMax || 600;
+  return new Promise((resolve) => {
+    const host = D.createElement('div');
+    const root = host.attachShadow({ mode: 'closed' });
+    const css = (el, props) => { for (const k in props) el.style.setProperty(k, props[k], 'important'); return el; };
+    const make = (tag, props) => css(D.createElement(tag), props || {});
+    css(host, { position: 'fixed', inset: '0', 'z-index': '2147483647', 'pointer-events': 'none', margin: '0', padding: '0', border: '0', background: 'transparent' });
+    const dpr = W.devicePixelRatio || 1;
+    const canvas = make('canvas', { position: 'fixed', inset: '0', width: '100vw', height: '100vh', 'pointer-events': 'none', cursor: 'crosshair' });
+    canvas.width = Math.round(W.innerWidth * dpr); canvas.height = Math.round(W.innerHeight * dpr);
+    const g = canvas.getContext('2d');
+    if (g) { g.scale(dpr, dpr); g.lineCap = 'round'; g.lineJoin = 'round'; }
+    const box = make('div', { position: 'fixed', display: 'none', border: '2px solid ' + BLUE, background: 'rgba(37,99,235,0.08)', 'border-radius': '2px', 'pointer-events': 'none', 'box-sizing': 'border-box' });
+    const label = make('div', { position: 'fixed', display: 'none', 'pointer-events': 'none', background: BLUE, color: '#fff', font: '600 11px/1.4 -apple-system, system-ui, sans-serif', padding: '2px 6px', 'border-radius': '4px', 'white-space': 'nowrap' });
+    const bar = make('div', { position: 'fixed', left: '50%', bottom: '24px', transform: 'translateX(-50%)', display: 'flex', gap: '4px', padding: '6px', background: '#fff', 'border-radius': '14px', border: '1px solid rgba(0,0,0,0.12)', 'box-shadow': '0 6px 24px rgba(0,0,0,0.18)', 'pointer-events': 'auto', font: '13px -apple-system, system-ui, sans-serif' });
+    const ICONS = {
+      select: ['M5 3l14 7-6 2-2 6z'],
+      pen: ['M16 3l5 5L8 21H3v-5z', 'M13 6l5 5'],
+      rect: ['M4 4h16v16H4z'],
+      text: ['M5 6V4h14v2', 'M12 4v16', 'M9 20h6'],
+      send: ['M5 12l5 5L20 7'],
+      close: ['M6 6l12 12', 'M18 6L6 18'],
+    };
+    const NAMES = { select: 'Select an element', pen: 'Draw', rect: 'Rectangle', text: 'Text', send: 'Send the marks', close: 'Close' };
+    const buttons = {};
+    for (const k of ['select', 'pen', 'rect', 'text', 'send', 'close']) {
+      const b = make('button', { display: k === 'send' ? 'none' : 'flex', 'align-items': 'center', 'justify-content': 'center', width: '36px', height: '36px', padding: '0', border: '0', 'border-radius': '10px', background: 'transparent', color: '#111', cursor: 'pointer' });
+      b.type = 'button'; b.title = NAMES[k]; b.setAttribute('aria-label', NAMES[k]);
+      const svg = D.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('width', '20'); svg.setAttribute('height', '20');
+      svg.setAttribute('fill', k === 'select' ? 'currentColor' : 'none'); svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '1.75'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
+      for (const d of ICONS[k]) { const path = D.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', d); svg.appendChild(path); }
+      b.appendChild(svg);
+      buttons[k] = b; bar.appendChild(b);
+    }
+    root.append(canvas, box, label, bar);
+    (D.body || D.documentElement).appendChild(host);
+    // What happens on the layer stays on it: the page's own bubbling
+    // handlers never see the toolbar, the marks or the typed text. (A
+    // capture listener the page set on window or document still sees the
+    // event first; nothing in the page can stop that.)
+    for (const t of ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'contextmenu', 'keydown', 'keypress', 'keyup', 'input']) {
+      host.addEventListener(t, (e) => e.stopPropagation());
+    }
+    // The pen must not scroll the page out from under the marks.
+    canvas.addEventListener('wheel', (e) => { if (mode !== 'select') e.preventDefault(); }, { passive: false });
+
+    let mode = 'select', hovered = null, drawing = null, marks = false, typing = null, done = false;
+    const setMode = (m) => {
+      mode = m;
+      for (const k of ['select', 'pen', 'rect', 'text']) css(buttons[k], { background: k === m ? 'rgba(37,99,235,0.12)' : 'transparent', color: k === m ? BLUE : '#111' });
+      css(canvas, { 'pointer-events': m === 'select' ? 'none' : 'auto' });
+      if (m !== 'select') { hovered = null; css(box, { display: 'none' }); css(label, { display: 'none' }); }
+    };
+    const showMarks = () => { marks = true; css(buttons.send, { display: 'flex' }); };
+
+    const selectorOf = (el) => {
+      const esc = (W.CSS && W.CSS.escape) ? W.CSS.escape : (v) => String(v).replace(/[^\w-]/g, '\\$&');
+      const parts = [];
+      for (let n = el; n && n.nodeType === 1 && parts.length < 8; n = n.parentElement) {
+        if (n.id && D.querySelectorAll('#' + esc(n.id)).length === 1) { parts.unshift('#' + esc(n.id)); break; }
+        let part = n.tagName.toLowerCase();
+        if (n === D.body || n === D.documentElement) { parts.unshift(part); break; }
+        const p = n.parentElement;
+        if (p) {
+          const same = [...p.children].filter(c => c.tagName === n.tagName);
+          if (same.length > 1) part += ':nth-of-type(' + (same.indexOf(n) + 1) + ')';
+        }
+        parts.unshift(part);
+      }
+      return parts.join(' > ');
+    };
+    const STYLES = ['display', 'position', 'box-sizing', 'width', 'height', 'margin', 'padding', 'border', 'border-radius', 'color', 'background-color', 'background-image', 'font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'text-align', 'flex-direction', 'justify-content', 'align-items', 'gap', 'grid-template-columns', 'z-index', 'opacity', 'overflow', 'box-shadow'];
+    const describe = (el) => {
+      const cs = W.getComputedStyle(el);
+      const styles = {};
+      for (const k of STYLES) { const v = cs.getPropertyValue(k); if (v && v !== 'none' && v !== 'normal' && v !== 'auto') styles[k] = v; }
+      const r = el.getBoundingClientRect();
+      let html = el.outerHTML || '';
+      if (html.length > htmlMax) html = html.slice(0, htmlMax) + '\n<!-- cut: ' + (html.length - htmlMax) + ' more characters -->';
+      return {
+        tag: el.tagName.toLowerCase(), selector: selectorOf(el), html,
+        text: String(el.innerText || el.textContent || '').trim().slice(0, textMax),
+        styles, rect: { x: Math.round(r.left), y: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) },
+      };
+    };
+    const under = (x, y) => {
+      const el = D.elementFromPoint(x, y);
+      return el && el !== host && el !== D.documentElement ? el : null;
+    };
+    const outline = (el) => {
+      if (!el) { css(box, { display: 'none' }); css(label, { display: 'none' }); return; }
+      const r = el.getBoundingClientRect();
+      css(box, { display: 'block', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+      label.textContent = el.tagName.toLowerCase() + ' ' + Math.round(r.width) + '×' + Math.round(r.height);
+      css(label, { display: 'block', left: Math.max(0, r.left) + 'px', top: Math.max(0, r.top - 22) + 'px' });
+    };
+
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      css(bar, { display: 'none' }); css(label, { display: 'none' });
+      if (typing) { typing.remove(); typing = null; }
+      for (const [t, fn] of listeners) W.removeEventListener(t, fn, true);
+      if (value && value.cancelled) { remove(); resolve(value); return; }
+      // The screenshot comes next: answer once the page has drawn itself
+      // without the toolbar.
+      let sent = false;
+      const go = () => { if (!sent) { sent = true; resolve(value); } };
+      if (W.requestAnimationFrame) W.requestAnimationFrame(() => W.requestAnimationFrame(go));
+      setTimeout(go, 150);
+    };
+    const remove = () => { host.remove(); if (W.__nicePick === api) delete W.__nicePick; };
+    const api = { cancel: () => { finish({ cancelled: true }); remove(); }, remove };
+    W.__nicePick = api;
+
+    // Seen from the page, anything in the closed layer is the host itself.
+    const onBar = (e) => e.target === host;
+    const stop = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
+    const listeners = [
+      ['mousemove', (e) => {
+        if (!e.isTrusted || mode !== 'select' || onBar(e)) return;
+        hovered = under(e.clientX, e.clientY);
+        outline(hovered);
+      }],
+      ['pointerdown', (e) => { if (e.isTrusted && mode === 'select' && !onBar(e)) stop(e); }],
+      ['mousedown', (e) => { if (e.isTrusted && mode === 'select' && !onBar(e)) stop(e); }],
+      ['mouseup', (e) => { if (e.isTrusted && mode === 'select' && !onBar(e)) stop(e); }],
+      ['click', (e) => {
+        if (!e.isTrusted || mode !== 'select' || onBar(e)) return;
+        stop(e);
+        const el = under(e.clientX, e.clientY);
+        if (!el) return;
+        outline(el);
+        finish({ element: describe(el), marks });
+      }],
+      ['keydown', (e) => {
+        if (!e.isTrusted) return;
+        if (e.key === 'Escape') { stop(e); if (typing) { typing.remove(); typing = null; } else api.cancel(); }
+      }],
+      // Marks are drawn for the window's size: a new size starts them over.
+      ['resize', () => {
+        canvas.width = Math.round(W.innerWidth * dpr); canvas.height = Math.round(W.innerHeight * dpr);
+        if (g) { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineCap = 'round'; g.lineJoin = 'round'; }
+        marks = false; drawing = null; css(buttons.send, { display: 'none' });
+      }],
+    ];
+    for (const [t, fn] of listeners) W.addEventListener(t, fn, true);
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!e.isTrusted || !g) return;
+      e.preventDefault();
+      if (mode === 'text') {
+        if (typing) typing.remove();
+        const x = e.clientX, y = e.clientY;
+        const input = make('input', { position: 'fixed', left: x + 'px', top: (y - 14) + 'px', 'min-width': '160px', font: '600 16px -apple-system, system-ui, sans-serif', color: INK, background: '#fff', border: '1px solid ' + INK, 'border-radius': '4px', padding: '2px 6px', outline: 'none', 'pointer-events': 'auto' });
+        input.type = 'text';
+        input.addEventListener('keydown', (k) => {
+          if (!k.isTrusted) return;
+          k.stopPropagation();
+          if (k.key === 'Enter') {
+            const t = input.value.trim();
+            if (t) {
+              g.font = '600 16px -apple-system, system-ui, sans-serif';
+              const w = g.measureText(t).width;
+              g.fillStyle = '#fff'; g.fillRect(x - 4, y - 16, w + 8, 22);
+              g.fillStyle = INK; g.fillText(t, x, y);
+              showMarks();
+            }
+            input.remove(); if (typing === input) typing = null;
+          } else if (k.key === 'Escape') { input.remove(); if (typing === input) typing = null; }
+        });
+        root.appendChild(input);
+        typing = input;
+        setTimeout(() => input.focus(), 0);
+        return;
+      }
+      canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+      drawing = { x: e.clientX, y: e.clientY, snap: mode === 'rect' ? g.getImageData(0, 0, canvas.width, canvas.height) : null };
+      g.strokeStyle = INK; g.lineWidth = 3;
+      if (mode === 'pen') { g.beginPath(); g.moveTo(e.clientX, e.clientY); }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!e.isTrusted || !drawing || !g) return;
+      if (mode === 'pen') { g.lineTo(e.clientX, e.clientY); g.stroke(); }
+      else if (mode === 'rect') {
+        g.putImageData(drawing.snap, 0, 0);
+        g.strokeRect(drawing.x, drawing.y, e.clientX - drawing.x, e.clientY - drawing.y);
+      }
+    });
+    const endDraw = (e) => {
+      if (!drawing || (e && !e.isTrusted)) return;
+      if (Math.abs(e.clientX - drawing.x) > 2 || Math.abs(e.clientY - drawing.y) > 2 || mode === 'pen') showMarks();
+      drawing = null;
+    };
+    canvas.addEventListener('pointerup', endDraw);
+    canvas.addEventListener('pointercancel', endDraw);
+
+    bar.addEventListener('click', (e) => {
+      if (!e.isTrusted) return;
+      const b = e.composedPath().find(n => n && n.tagName === 'BUTTON');
+      if (!b) return;
+      const k = Object.keys(buttons).find(n => buttons[n] === b);
+      if (k === 'close') api.cancel();
+      else if (k === 'send') { if (marks) finish({ marks: true }); }
+      else if (k) setMode(k);
+    });
+    // The page took the layer off (a framework re-rendering <body>).
+    const watch = setInterval(() => { if (done) clearInterval(watch); else if (!host.isConnected) { clearInterval(watch); finish({ cancelled: true }); } }, 500);
+    setMode('select');
+  });
+}
+
+function pageUnpick() {
+  if (window.__nicePick) window.__nicePick.cancel();
+  return true;
+}
+
 const _script = (fn, arg) => '(' + fn.toString() + ')(' + JSON.stringify(arg || {}) + ')';
 
 function _withTimeout(promise, ms, what) {
@@ -286,7 +521,7 @@ function _guestSession(session) {
  * tells the page what changed; Electron's WebContentsView and session come
  * in so tests can stand in for them.
  */
-function createBrowser({ win, WebContentsView, session, notify, zoom }) {
+function createBrowser({ win, WebContentsView, session, notify, zoom, onPickKey }) {
   let view = null;
   let shown = false;
   let lastBounds = null;
@@ -352,7 +587,14 @@ function createBrowser({ win, WebContentsView, session, notify, zoom }) {
     });
     c.on('will-attach-webview', (e) => e.preventDefault());
     c.on('did-start-navigation', (details) => {
-      if (details && details.isMainFrame && !details.isSameDocument) { lastError = null; consoleLines.length = 0; }
+      if (details && details.isMainFrame && !details.isSameDocument) { lastError = null; consoleLines.length = 0; _endPick(); }
+    });
+    // ⇧⌘S (⇧Ctrl+S off the Mac) while the page has the keyboard: the
+    // user asks to pick, as from the button by the address bar.
+    c.on('before-input-event', (e, input) => {
+      if (!onPickKey || _agentInput || !input || input.type !== 'keyDown' || !input.shift || input.alt) return;
+      const mod = process.platform === 'darwin' ? (input.meta && !input.control) : (input.control && !input.meta);
+      if (mod && String(input.key).toLowerCase() === 's') { e.preventDefault(); onPickKey(); }
     });
     c.on('did-navigate', (e, url, code) => { lastStatus = Number.isInteger(code) ? code : null; _tell(); });
     c.on('did-fail-load', (e, code, desc, url, isMainFrame) => {
@@ -495,13 +737,29 @@ function createBrowser({ win, WebContentsView, session, notify, zoom }) {
   // Input goes in through the DevTools protocol where it can: unlike
   // sendInputEvent, it reaches the page while NICE's window is not the
   // focused one (the user working in another app while the agent clicks).
+  // The agent's own input (it comes in trusted, as the user's does) never
+  // reaches the picker: ⇧⌘S from it is not the user's, and while the user
+  // picks, the agent's clicks and keys wait for them.
+  let _agentInput = 0;
+  // Held a little past the call: an event sent with sendInputEvent can
+  // reach before-input-event after the call returns.
+  async function _asAgent(fn) {
+    _notPicking();
+    _agentInput++;
+    try { return await fn(); } finally { setTimeout(() => { _agentInput--; }, AGENT_INPUT_HOLD_MS); }
+  }
+  function _notPicking() {
+    if (_pickEnd) throw _err('EBUSY', 'The user is picking something in the page. Wait for them to finish, then try again.');
+  }
+
   function _cdp(c) {
     const d = c.debugger;
     if (!d) return null;
     try { if (!d.isAttached()) d.attach('1.3'); return d; } catch { return null; }
   }
 
-  async function _mouse(c, x, y) {
+  async function _mouse(c, x, y) { return _asAgent(() => _mouseRaw(c, x, y)); }
+  async function _mouseRaw(c, x, y) {
     const d = _cdp(c);
     if (d) {
       await d.sendCommand('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none', buttons: 0 });
@@ -514,7 +772,8 @@ function createBrowser({ win, WebContentsView, session, notify, zoom }) {
     c.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount: 1 });
   }
 
-  async function _insert(c, text) {
+  async function _insert(c, text) { return _asAgent(() => _insertRaw(c, text)); }
+  async function _insertRaw(c, text) {
     const d = _cdp(c);
     if (d) return d.sendCommand('Input.insertText', { text });
     return c.insertText(text);
@@ -523,6 +782,7 @@ function createBrowser({ win, WebContentsView, session, notify, zoom }) {
   async function click(ref, opts) {
     const expectHost = opts && opts.expectHost;
     const c = _page();
+    _notPicking();
     _onSite(c, expectHost);
     await _whenShownOnce();
     const at = await _locate(ref, { hitTest: true });
@@ -532,7 +792,8 @@ function createBrowser({ win, WebContentsView, session, notify, zoom }) {
     return _settle();
   }
 
-  async function _key(c, spec, expectHost) {
+  async function _key(c, spec, expectHost) { return _asAgent(() => _keyRaw(c, spec, expectHost)); }
+  async function _keyRaw(c, spec, expectHost) {
     _onSite(c, expectHost);
     const k = parseKey(spec);
     if (!k) throw _err('EINVAL', 'Unknown key: ' + spec + '. Use names like Enter, Tab, Escape, ArrowDown or ctrl+a.');
@@ -551,6 +812,7 @@ function createBrowser({ win, WebContentsView, session, notify, zoom }) {
   async function type(ref, text, opts) {
     const o = opts || {};
     const c = _page();
+    _notPicking();
     if (typeof text !== 'string') throw _err('EINVAL', 'Text to type must be a string.');
     _onSite(c, o.expectHost);
     await _whenShownOnce();
@@ -573,6 +835,7 @@ function createBrowser({ win, WebContentsView, session, notify, zoom }) {
   async function key(spec, opts) {
     const expectHost = opts && opts.expectHost;
     const c = _page();
+    _notPicking();
     const specs = String(spec || '').trim().split(/\s+/).filter(Boolean);
     if (!specs.length || specs.length > 20) throw _err('EINVAL', 'Give one to twenty keys, separated by spaces.');
     for (const s of specs) if (!parseKey(s)) throw _err('EINVAL', 'Unknown key: ' + s + '. Use names like Enter, Tab, Escape, ArrowDown or ctrl+a.');
@@ -604,6 +867,62 @@ function createBrowser({ win, WebContentsView, session, notify, zoom }) {
     };
   }
 
+  // The user picks an element or marks the page up, for the prompt; the
+  // page's own toolbar ends it, as do Escape, a navigation, a second pick
+  // or cancelPick. Only the user starts it (the page's button or ⇧⌘S): it
+  // is not an agent tool.
+  let _pickEnd = null;
+  function _endPick() { if (_pickEnd) { const end = _pickEnd; _pickEnd = null; end({ cancelled: true }); } }
+
+  async function pick() {
+    const c = _page();
+    await _whenShownOnce();
+    _endPick();
+    const ended = new Promise((res) => { _pickEnd = res; });
+    const mine = _pickEnd;
+    c.focus();
+    let r, timer;
+    try {
+      r = await Promise.race([
+        c.executeJavaScriptInIsolatedWorld(WORLD_ID, [{ code: _script(pagePick, { htmlMax: PICK_HTML_MAX, textMax: PICK_TEXT_MAX }) }]),
+        ended,
+        new Promise((res) => { timer = setTimeout(() => res({ cancelled: true }), PICK_TIMEOUT_MS); }),
+      ]);
+    } catch { r = { cancelled: true }; }
+    clearTimeout(timer);
+    // A newer pick took over: its layer is the one on the page now.
+    const replaced = !!_pickEnd && _pickEnd !== mine;
+    if (_pickEnd === mine) _pickEnd = null;
+    try {
+      if (!r || r.cancelled || c.isDestroyed()) return { cancelled: true };
+      // The toolbar is gone from the page; give the new frame time to reach the screen.
+      await _sleep(PICK_PAINT_MS);
+      let img = await _withTimeout(c.capturePage(undefined, { stayHidden: true }), SCRIPT_TIMEOUT_MS, 'Taking a screenshot');
+      if (!img || img.isEmpty()) return { cancelled: true, error: 'The page could not be captured.' };
+      if (img.getSize().width > SHOT_MAX_WIDTH) img = img.resize({ width: SHOT_MAX_WIDTH, quality: 'good' });
+      return {
+        url: c.getURL(), title: c.getTitle(),
+        image: 'data:image/jpeg;base64,' + img.toJPEG(SHOT_JPEG_QUALITY).toString('base64'),
+        element: r.element || null, marks: !!r.marks,
+      };
+    } finally {
+      if (!c.isDestroyed() && !replaced) {
+        try { await _withTimeout(c.executeJavaScriptInIsolatedWorld(WORLD_ID, [{ code: _script(pageUnpick) }]), SCRIPT_TIMEOUT_MS, 'Closing the picker'); } catch {}
+      }
+      // The keyboard goes back to La Forge, for the message about the pick.
+      if (!replaced && win.webContents && !win.webContents.isDestroyed()) win.webContents.focus();
+    }
+  }
+
+  async function cancelPick() {
+    _endPick();
+    const c = wc();
+    if (c && !c.isDestroyed() && isWebUrl(c.getURL())) {
+      try { await _withTimeout(c.executeJavaScriptInIsolatedWorld(WORLD_ID, [{ code: _script(pageUnpick) }]), SCRIPT_TIMEOUT_MS, 'Closing the picker'); } catch {}
+    }
+    return true;
+  }
+
   function consoleMessages() {
     _page();
     return consoleLines.slice();
@@ -612,6 +931,7 @@ function createBrowser({ win, WebContentsView, session, notify, zoom }) {
   function destroy() {
     if (destroyed) return;
     destroyed = true;
+    _endPick();
     if (!view) return;
     try { win.contentView.removeChildView(view); } catch {}
     try { if (!view.webContents.isDestroyed()) view.webContents.close(); } catch {}
@@ -619,7 +939,7 @@ function createBrowser({ win, WebContentsView, session, notify, zoom }) {
   }
 
   return {
-    state, place, open, back, forward, reload, stop, read, click, type, key, scroll, screenshot,
+    state, place, open, back, forward, reload, stop, read, click, type, key, scroll, screenshot, pick, cancelPick,
     console: consoleMessages, destroy,
     get shown() { return shown; }, get bounds() { return lastBounds; },
   };
@@ -627,6 +947,6 @@ function createBrowser({ win, WebContentsView, session, notify, zoom }) {
 
 module.exports = {
   PARTITION, WORLD_ID, createBrowser, normalizeUrl, isWebUrl, hostOf, parseKey, cdpKey, cleanBounds,
-  pageSnapshot, pageLocate, pageScroll,
+  pageSnapshot, pageLocate, pageScroll, pagePick, pageUnpick,
   _resetSession: () => { _sessionReady = null; },
 };

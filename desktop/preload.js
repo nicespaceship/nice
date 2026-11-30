@@ -99,6 +99,16 @@ contextBridge.exposeInMainWorld('NiceDesktop', {
     screenshot: () => call('browser:screenshot'),
     /** [{ level, message, source, line }], the page's console since it loaded. */
     console: () => call('browser:console'),
+    /** The user picks an element or marks the page up, in the page:
+     *  { url, title, image, element, marks }, or { cancelled: true }. */
+    pick: () => call('browser:pick'),
+    cancelPick: () => call('browser:cancel-pick'),
+    /** fn() when the user presses ⇧⌘S in the page. Returns an unsubscribe. */
+    onPickKey: (fn) => {
+      const listener = () => fn();
+      ipcRenderer.on('browser:pick-key', listener);
+      return () => ipcRenderer.removeListener('browser:pick-key', listener);
+    },
     /** fn(state) on every change. Returns an unsubscribe. */
     onState: (fn) => {
       const listener = (_e, s) => fn(s);

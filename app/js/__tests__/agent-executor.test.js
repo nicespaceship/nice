@@ -778,6 +778,19 @@ describe('AgentExecutor', () => {
         expect(sent).toContain('left out to save space');
       });
 
+      it('caps the user\'s own attached images like screenshots when it keeps its turns', async () => {
+        const chat = vi.fn(async () => ({ content: 'ok', stop_reason: 'end_turn' }));
+        window.NiceDesktop = { llm: { chat } };
+        const controller = AgentExecutor.converse(ownAgent, { tools: [], keepToolTurns: true });
+        for (const n of [1, 2, 3]) await controller.send('look ' + n, [{ kind: 'image', name: 'p.jpg', dataUrl: 'data:image/jpeg;base64,PICK' + n }]);
+        await controller.send('and now');
+        const sent = JSON.stringify(chat.mock.calls[3][0].messages);
+        expect(sent).not.toContain('PICK1');
+        expect(sent).toContain('PICK2');
+        expect(sent).toContain('PICK3');
+        expect(sent).not.toContain('_toolImage');
+      });
+
       it('leaves a screenshot out of a tool called in text form, with a note', async () => {
         ToolRegistry.register({ id: 'shot-text', name: 'shot_text', description: 's', schema: { type: 'object', properties: {} }, execute: async () => ({ url: 'http://x/', __images: ['data:image/jpeg;base64,SECRETDATA'] }) });
         const chat = vi.fn()

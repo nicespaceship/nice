@@ -958,6 +958,26 @@ describe('NiceChatView Browser panel in the desktop app', () => {
     expect(ChatBrowse.read).not.toHaveBeenCalled();
   });
 
+  it('puts what the user picked in the browser with the next prompt', async () => {
+    BrowserPanel.pickFiles = vi.fn(() => [
+      { kind: 'image', name: 'Screenshot of example.com.jpg', dataUrl: 'data:image/jpeg;base64,AAAA' },
+      { kind: 'text', name: '<h1> from example.com.txt', text: 'Selector: h1' },
+    ]);
+    mount('/');
+    el.querySelector('#nc-browse').click();
+    replies = [{ text: 'Answer', done: true, search: { citations: [{ url: 'https://example.com/s', title: 'S' }] } }];
+    type('Cats?');
+    send();
+    await settle();
+    el.querySelector('.nc-sources-list a').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    const opts = BrowserPanel.mount.mock.calls.at(-1)[1];
+    const picked = { url: 'https://example.com/s', image: 'data:image/jpeg;base64,AAAA' };
+    opts.onPick(picked);
+    expect(BrowserPanel.pickFiles).toHaveBeenCalledWith(picked);
+    expect([...el.querySelectorAll('#nc-files .nc-file-name')].map(n => n.textContent)).toEqual(['Screenshot of example.com.jpg', '<h1> from example.com.txt']);
+    expect(document.activeElement).toBe(el.querySelector('#nc-input'));
+  });
+
   it('opens the page in the browser only when the user asks, and hides it again for the page text', async () => {
     mount('/');
     el.querySelector('#nc-browse').click();

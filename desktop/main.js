@@ -327,6 +327,7 @@ function _browser(event) {
       win, WebContentsView, session,
       zoom: () => (sender.isDestroyed() ? 1 : sender.getZoomFactor()),
       notify: (state) => { if (!sender.isDestroyed()) sender.send('browser:state', state); },
+      onPickKey: () => { if (!sender.isDestroyed()) sender.send('browser:pick-key'); },
     });
     browsers.set(sender.id, b);
   }
@@ -350,6 +351,8 @@ handle('browser:key', (event, keys, opts) => _browser(event).key(keys, opts || {
 handle('browser:scroll', (event, direction) => _browser(event).scroll(direction));
 handle('browser:console', (event) => _browser(event).console());
 handle('browser:screenshot', (event) => _browser(event).screenshot());
+handle('browser:pick', (event) => _browser(event).pick());
+handle('browser:cancel-pick', (event) => { const b = browsers.get(event.sender.id); return b ? b.cancelPick() : true; });
 
 function createTray() {
   // Use a simple 16x16 tray icon (placeholder)

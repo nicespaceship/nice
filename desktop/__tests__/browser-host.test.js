@@ -5,7 +5,7 @@ import { EventEmitter } from 'events';
 
 const require = createRequire(import.meta.url);
 const B = require('../browser-host.js');
-const { normalizeUrl, isWebUrl, hostOf, parseKey, cleanBounds, pageSnapshot, pageLocate, pageScroll, createBrowser } = B;
+const { normalizeUrl, isWebUrl, hostOf, parseKey, cleanBounds, pageSnapshot, pageLocate, pageScroll, pagePick, pageUnpick, createBrowser } = B;
 
 describe('normalizeUrl', () => {
   it('turns what people type into http(s) addresses', () => {
@@ -167,6 +167,7 @@ function fakes() {
     insertText(t) { this.typed.push(t); return Promise.resolve(); }
     reload() {}
     stop() {}
+    focus() { this.focused = true; }
     close() { this.closed = true; }
   }
   class WebContentsView {
@@ -178,7 +179,7 @@ function fakes() {
   ses.setPermissionRequestHandler = vi.fn((fn) => { ses.request = fn; });
   ses.setPermissionCheckHandler = vi.fn((fn) => { ses.check = fn; });
   const session = { fromPartition: vi.fn(() => ses) };
-  const win = { contentView: { addChildView: vi.fn(), removeChildView: vi.fn() } };
+  const win = { contentView: { addChildView: vi.fn(), removeChildView: vi.fn() }, webContents: { focus: vi.fn(), isDestroyed: () => false } };
   const notify = vi.fn();
   return { views, WebContentsView, session, ses, win, notify };
 }
@@ -411,5 +412,144 @@ describe('createBrowser', () => {
     expect(f.win.contentView.removeChildView).toHaveBeenCalledWith(v);
     expect(v.webContents.closed).toBe(true);
     await expect(b.open('example.com')).rejects.toMatchObject({ code: 'EGONE' });
+  });
+});
+
+
+describe('picking in the page', () => {
+  let f, b, onPickKey;
+  const shot = () => {
+    const img = { isEmpty: () => false, getSize: () => ({ width: 800, height: 600 }), toJPEG: () => Buffer.from('jpg') };
+    return vi.fn(async () => img);
+  };
+  beforeEach(() => {
+    B._resetSession();
+    f = fakes();
+    onPickKey = vi.fn();
+    b = createBrowser({ win: f.win, WebContentsView: f.WebContentsView, session: f.session, notify: f.notify, zoom: () => 1, onPickKey });
+  });
+
+  it('gives the picked element with a screenshot, then takes the toolbar off the page', async () => {
+    await b.open('example.com');
+    b.place({ x: 0, y: 0, width: 100, height: 100 });
+    const c = f.views[0].webContents;
+    const element = { tag: 'button', selector: '#go', html: '<button id="go">Go</button>' };
+    c.answer = (code) => (code.includes('pagePick') ? { element, marks: false } : true);
+    c.capturePage = shot();
+    const r = await b.pick();
+    expect(c.focused).toBe(true);
+    expect(r).toMatchObject({ url: 'https://example.com/', element, marks: false, image: 'data:image/jpeg;base64,' + Buffer.from('jpg').toString('base64') });
+    expect(c.capturePage).toHaveBeenCalledWith(undefined, { stayHidden: true });
+    const sent = c.scripts.map(x => x.code);
+    expect(sent.findIndex(x => x.includes('pageUnpick'))).toBeGreaterThan(sent.findIndex(x => x.includes('pagePick')));
+    expect(c.scripts.every(x => x.id === B.WORLD_ID)).toBe(true);
+  });
+
+  it('sends nothing when the user closes the toolbar, the page navigates or cancelPick runs', async () => {
+    await b.open('example.com');
+    b.place({ x: 0, y: 0, width: 100, height: 100 });
+    const c = f.views[0].webContents;
+    c.capturePage = shot();
+    c.answer = (code) => (code.includes('pagePick') ? { cancelled: true } : true);
+    expect(await b.pick()).toEqual({ cancelled: true });
+    c.answer = (code) => (code.includes('pagePick') ? new Promise(() => {}) : true);
+    let p = b.pick();
+    await Promise.resolve();
+    c.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false });
+    expect(await p).toEqual({ cancelled: true });
+    p = b.pick();
+    await Promise.resolve();
+    await b.cancelPick();
+    expect(await p).toEqual({ cancelled: true });
+    expect(c.capturePage).not.toHaveBeenCalled();
+  });
+
+  it('gives the keyboard back to La Forge when a pick ends', async () => {
+    await b.open('example.com');
+    b.place({ x: 0, y: 0, width: 100, height: 100 });
+    const c = f.views[0].webContents;
+    c.capturePage = shot();
+    c.answer = (code) => (code.includes('pagePick') ? { marks: true } : true);
+    await b.pick();
+    expect(f.win.webContents.focus).toHaveBeenCalled();
+  });
+
+  it('keeps the agent out of a pick: its keys never start one, and its input waits while the user picks', async () => {
+    await b.open('example.com');
+    b.place({ x: 0, y: 0, width: 100, height: 100 });
+    const c = f.views[0].webContents;
+    // As Chromium does, the agent's key comes through before-input-event.
+    c.sendInputEvent = (e) => {
+      c.inputs.push(e);
+      if (e.type === 'keyDown') c.emit('before-input-event', { preventDefault: vi.fn() }, { type: 'keyDown', key: String(e.keyCode).toLowerCase(), shift: e.modifiers.includes('shift'), meta: e.modifiers.includes('meta'), control: e.modifiers.includes('control'), alt: false });
+    };
+    await b.key(process.platform === 'darwin' ? 'cmd+shift+s' : 'ctrl+shift+s');
+    expect(onPickKey).not.toHaveBeenCalled();
+    c.answer = (code) => (code.includes('pagePick') ? new Promise(() => {}) : code.includes('pageLocate') ? { x: 5, y: 5, vw: 100, vh: 100 } : true);
+    const p = b.pick();
+    await Promise.resolve(); await Promise.resolve();
+    await expect(b.click('e1')).rejects.toMatchObject({ code: 'EBUSY' });
+    await expect(b.key('Enter')).rejects.toMatchObject({ code: 'EBUSY' });
+    await expect(b.type('e1', 'x')).rejects.toMatchObject({ code: 'EBUSY' });
+    await b.cancelPick();
+    expect(await p).toEqual({ cancelled: true });
+  });
+
+  it('lets a newer pick keep its toolbar when it replaces an older one', async () => {
+    await b.open('example.com');
+    b.place({ x: 0, y: 0, width: 100, height: 100 });
+    const c = f.views[0].webContents;
+    c.answer = (code) => (code.includes('pagePick') ? new Promise(() => {}) : true);
+    const first = b.pick();
+    await Promise.resolve(); await Promise.resolve();
+    const second = b.pick();
+    expect(await first).toEqual({ cancelled: true });
+    const after = c.scripts.slice(c.scripts.findLastIndex(x => x.code.includes('pagePick')));
+    expect(after.some(x => x.code.includes('pageUnpick'))).toBe(false);
+    await b.cancelPick();
+    await second;
+  });
+
+  it('waits for the browser to have been on screen', async () => {
+    await b.open('example.com');
+    await expect(b.pick()).rejects.toMatchObject({ code: 'EHIDDEN' });
+  }, 10000);
+
+  it('tells the app when the user presses ⇧⌘S (⇧Ctrl+S off the Mac) in the page, and nothing else', async () => {
+    await b.open('example.com');
+    const c = f.views[0].webContents;
+    const mac = process.platform === 'darwin';
+    const press = (input) => { const e = { preventDefault: vi.fn() }; c.emit('before-input-event', e, { type: 'keyDown', key: 's', shift: true, alt: false, meta: mac, control: !mac, ...input }); return e; };
+    const e = press({});
+    expect(onPickKey).toHaveBeenCalledTimes(1);
+    expect(e.preventDefault).toHaveBeenCalled();
+    press({ shift: false });
+    press({ key: 'a' });
+    press({ type: 'keyUp' });
+    press({ alt: true });
+    expect(onPickKey).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('pagePick', () => {
+  beforeEach(() => { document.body.innerHTML = '<main><button id="go">Go</button></main>'; delete window.__nicePick; HTMLCanvasElement.prototype.getContext = () => null; });
+
+  it('puts one closed layer over the page, which the page\'s own events cannot drive', async () => {
+    let settled = null;
+    pagePick({}).then(v => { settled = v; });
+    const hosts = [...document.body.children].filter(n => n.tagName === 'DIV');
+    expect(hosts).toHaveLength(1);
+    expect(hosts[0].shadowRoot).toBeNull();
+    document.getElementById('go').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 5, clientY: 5 }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await Promise.resolve();
+    expect(settled).toBeNull();
+    pagePick({});
+    await Promise.resolve();
+    expect(settled).toEqual({ cancelled: true });
+    expect([...document.body.children].filter(n => n.tagName === 'DIV')).toHaveLength(1);
+    expect(pageUnpick()).toBe(true);
+    expect([...document.body.children].filter(n => n.tagName === 'DIV')).toHaveLength(0);
+    expect(window.__nicePick).toBeUndefined();
   });
 });
