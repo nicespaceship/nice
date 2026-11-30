@@ -521,6 +521,8 @@ const AgentExecutor = (() => {
         : { thought: null, action: null, actionInput: null, finalAnswer: null };
       const isCall = !!parsed.action && !parsed.finalAnswer;
       const textToolId = isCall ? _allowedToolId(parsed.action, allowedTools) : null;
+      const textTool = textToolId && typeof ToolRegistry !== 'undefined' && ToolRegistry.get(textToolId);
+      const textLabel = (textTool && textTool.name) || parsed.action;
       // A call for a tool outside the set is answered like the native path,
       // so the model can carry on without it (the system prompt can still
       // name a tool whose integration is not connected). It counts as a call
@@ -546,7 +548,7 @@ const AgentExecutor = (() => {
             const raw = await ToolRegistry.execute(textToolId, parsed.actionInput || {}, {
               approvalMode:     opts && opts.approvalMode,
               onApprovalNeeded: opts && opts.onApprovalNeeded,
-              toolLabel:        parsed.action,
+              toolLabel:        textLabel,
               thought:          parsed.thought,
               stepIndex:        stepIdx + 1,
               toolContext:      opts && opts.toolContext,
@@ -574,7 +576,7 @@ const AgentExecutor = (() => {
         const step = {
           index: stepIdx,
           thought: parsed.thought || '',
-          action: parsed.action,
+          action: textLabel,
           actionInput: parsed.actionInput,
           observation,
           finalAnswer: null,

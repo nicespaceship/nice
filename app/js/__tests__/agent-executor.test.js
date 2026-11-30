@@ -2306,7 +2306,7 @@ describe('AgentExecutor — runs only the tools the agent was given', () => {
       _replies.push(reply('Final Answer: 2'));
       const turn = await AgentExecutor.converse(
         { id: 'agent-c', name: 'Calc', config: { role: 'Research' } },
-        { tools: [ID, 'web-search'] },
+        { tools: [ID, 'calculator', 'web-search'] },
       ).send('1+1');
       expect(calls).toEqual([{ expression: '1+1' }]);
       expect(builtIn).not.toHaveBeenCalled();
