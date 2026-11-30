@@ -2207,7 +2207,7 @@ describe('AgentExecutor — runs only the tools the agent was given', () => {
     _replies.push(reply('Thought: check inbox\nAction: gmail_search_messages\nAction Input: {"query": "invoice"}'));
     _replies.push(reply('Final Answer: Gmail is not connected, so I cannot search your inbox.'));
     const turn = await AgentExecutor.converse(inbox, { tools: inbox.config.tools }).send('find the invoice');
-    expect(_requests[0].tools.map(t => t.name)).toEqual(['Web Search']);
+    expect(_requests[0].tools.map(t => t.name)).toEqual(['Web_Search']);
     expect(_requests[0].messages[0].content).toContain('gmail_search_messages');
     expect(_execSpy).not.toHaveBeenCalled();
     expect(lastUserContent(_requests[1])).toBe('Observation: Error: tool "gmail_search_messages" is not available to this agent');
@@ -2273,6 +2273,21 @@ describe('AgentExecutor — runs only the tools the agent was given', () => {
     expect(observation).toMatch(/^Observation: /);
     expect(JSON.parse(observation.replace(/^Observation: /, ''))).toEqual({ expression: '2 + 3', result: 5 });
     expect(turn.text).toBe('5');
+  });
+
+  it('names every tool with a function name providers accept, and runs a call by that name', async () => {
+    // "Web Search" went out with its space, and every provider refused the call.
+    const webSpy = vi.spyOn(ToolRegistry.get('web-search'), 'execute').mockResolvedValue('Bills 13, Chiefs 10');
+    _replies.push(toolUse('Web_Search', { query: 'thanksgiving score' }));
+    _replies.push(reply('Final Answer: The Bills won.'));
+    const ids = ['web-search', 'calculator', 'fetch-url', 'current-time'];
+    const turn = await AgentExecutor.converse({ id: 'agent-r', name: 'Researcher', config: { role: 'Research' } }, { tools: ids }).send('who won?');
+    const names = _requests[0].tools.map(t => t.name);
+    expect(names).toHaveLength(ids.length);
+    names.forEach(n => expect(n).toMatch(/^[A-Za-z0-9_-]{1,64}$/));
+    expect(names).toContain('Web_Search');
+    expect(webSpy).toHaveBeenCalledWith(expect.objectContaining({ query: 'thanksgiving score' }), expect.anything());
+    expect(turn.text).toBe('The Bills won.');
   });
 
   it('runs the tool the model was shown under a name, not the registry alias for that name', async () => {

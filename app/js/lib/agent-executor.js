@@ -248,18 +248,26 @@ const AgentExecutor = (() => {
     // alias map is first-registration-wins, so the second tool was already
     // unreachable via name resolution — dropping it from the schema just
     // tells the LLM the truth instead of hiding an unusable declaration.
+    //
+    // The model sees each tool under a function name every provider takes
+    // (_callName): letters, digits, _ and - only, so "Web Search" goes out
+    // as Web_Search. A display name with a space made every provider refuse
+    // the whole call.
     const seenNames = new Set();
     const toolsSchema = [];
     const dedupedTools = [];
+    const callNames = new Map();
     for (const t of availableTools) {
-      if (seenNames.has(t.name)) {
-        console.warn('[AgentExecutor] Duplicate tool name dropped from LLM schema:', t.name, '(kept earlier registration; this one was', t.id + ')');
+      const name = _callName(t);
+      if (seenNames.has(name)) {
+        console.warn('[AgentExecutor] Duplicate tool name dropped from LLM schema:', name, '(kept earlier registration; this one was', t.id + ')');
         continue;
       }
-      seenNames.add(t.name);
+      seenNames.add(name);
       dedupedTools.push(t);
+      callNames.set(t, name);
       toolsSchema.push({
-        name: t.name,
+        name,
         description: t.description || '',
         parameters: _normalizeSchema(t.schema),
       });
@@ -269,7 +277,7 @@ const AgentExecutor = (() => {
     // tool-use yet. On modern Claude / Gemini / OpenAI the API pins
     // stop_reason='tool_use' and the model can't skip the call.
     const toolDescriptions = dedupedTools.map(t =>
-      t.name + ': ' + (t.description || '')
+      callNames.get(t) + ': ' + (t.description || '')
     ).join('\n');
     // Agent memory is folded into the system prompt by PromptBuilder.build
     // (see _buildSystemPrompt). Do NOT also prepend it to the first user
@@ -281,10 +289,17 @@ const AgentExecutor = (() => {
     // reachable by id or by the name toolsSchema showed the model.
     const allowedTools = {
       ids: new Set(availableTools.map(t => t.id)),
-      byName: new Map(dedupedTools.map(t => [t.name, t.id])),
+      byName: new Map(dedupedTools.flatMap(t => [[t.name, t.id], [callNames.get(t), t.id]])),
     };
 
     return { availableTools, toolsSchema, systemPrompt, allowedTools };
+  }
+
+  // A tool's name as a function name: what Anthropic, Gemini and the
+  // OpenAI-style APIs all accept (^[a-zA-Z0-9_-]{1,64}$).
+  function _callName(tool) {
+    const clean = s => String(s || '').trim().replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 64);
+    return clean(tool.name) || clean(tool.id) || 'tool';
   }
 
   /* The id of the tool a reply asks for, or null when this agent was not
@@ -295,8 +310,10 @@ const AgentExecutor = (() => {
      called "search"). */
   function _allowedToolId(requested, allowedTools) {
     if (!requested || typeof requested !== 'string' || !allowedTools) return null;
-    if (allowedTools.ids.has(requested)) return requested;
+    // The names the model was shown come first: one may match another
+    // tool's id.
     if (allowedTools.byName.has(requested)) return allowedTools.byName.get(requested);
+    if (allowedTools.ids.has(requested)) return requested;
     const tool = typeof ToolRegistry !== 'undefined' && typeof ToolRegistry.resolve === 'function'
       ? ToolRegistry.resolve(requested)
       : null;
