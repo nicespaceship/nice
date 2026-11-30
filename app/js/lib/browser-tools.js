@@ -64,7 +64,8 @@ const BrowserTools = (() => {
      against the user's web search share like a chat's. Resolves to
      { query, summary, results: [{ title, url, description }] }; needs a
      sign-in. The free model first. The next ones only when a model is down
-     (no reply: counted against the share, never charged) or the user's plan can't run
+     or its provider is rate limited (no reply: counted against the share,
+     never charged) or the user's plan can't run
      it (402, charged nothing): a model that answered without searching was
      charged, and another would most likely fail the same way. */
   const SEARCH_MODELS = ['gemini-2-5-flash', 'gpt-oss-120b', 'deepseek-v4-flash'];
@@ -95,8 +96,10 @@ const BrowserTools = (() => {
           .map(c => ({ title: String(c.title || c.url), url: c.url, description: '' }));
         return { query: q, summary, results };
       }
-      if (status === 429) throw new Error('Web search is busy right now. Try again in a moment.');
       if (status === 401) throw new Error('Sign in to search the web');
+      // The provider's own rate limit (NICE's share says so in a note): the
+      // next model is on another provider.
+      if (status === 429) { why = 'Web search is busy right now. Try again in a moment.'; continue; }
       // The plan can't run this model: say why only if nothing else did.
       if (status === 402) continue;
       why = (body && typeof body.error === 'string' && body.error) || why;

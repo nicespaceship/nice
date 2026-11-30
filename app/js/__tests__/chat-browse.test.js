@@ -120,13 +120,19 @@ describe('BrowserTools.search', () => {
     expect(text).toContain('1. N\n   https://n.test/a');
   });
 
-  it('moves to the next model only when one is down or the plan can\'t run it', async () => {
+  it('moves to the next model only when one is down, rate limited or the plan can\'t run it', async () => {
     const invoke = await load((body) => body.model === 'gemini-2-5-flash' ? failed(503, 'Gemini isn\'t available on NICE right now.')
       : body.model === 'gpt-oss-120b' ? failed(402, 'Pro subscription required for this model.')
       : reply({ citations: [] }));
     const r = await window.BrowserTools.search('q');
     expect(invoke.mock.calls.map(c => c[1].body.model)).toEqual(['gemini-2-5-flash', 'gpt-oss-120b', 'deepseek-v4-flash']);
     expect(r.summary).toBe('The Bills won 13-10.');
+    for (const first of [failed(429, 'Rate limited.'), failed(402, 'Pro subscription required for this model.')]) {
+      const invoke = await load((body) => body.model === 'gemini-2-5-flash' ? failed(503, 'Gemini isn\'t available on NICE right now.')
+        : body.model === 'gpt-oss-120b' ? first : reply({ citations: [] }));
+      expect((await window.BrowserTools.search('q')).summary).toBe('The Bills won 13-10.');
+      expect(invoke).toHaveBeenCalledTimes(3);
+    }
   });
 
   it('stops when a model answered without searching, so no other model is charged for nothing', async () => {
@@ -142,11 +148,12 @@ describe('BrowserTools.search', () => {
     await expect(window.BrowserTools.search('q')).rejects.toThrow('Gemini isn\'t available');
   });
 
-  it('stops at the user\'s search limit or a rate limit, and says why when no model could search', async () => {
+  it('stops at the user\'s search limit, and says why when no model could search', async () => {
     await load(() => reply({ web_search: { note: 'limit' } }));
     await expect(window.BrowserTools.search('q')).rejects.toThrow('web search limit');
-    await load(() => failed(429, 'busy'));
+    const invoke = await load(() => failed(429, 'busy'));
     await expect(window.BrowserTools.search('q')).rejects.toThrow('busy right now');
+    expect(invoke).toHaveBeenCalledTimes(3);
     await load(() => failed(503, 'Every model is down.'));
     await expect(window.BrowserTools.search('q')).rejects.toThrow('Every model is down.');
     await expect(window.BrowserTools.search('   ')).rejects.toThrow('Give something');
