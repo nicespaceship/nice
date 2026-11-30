@@ -11537,10 +11537,11 @@ body.preview-active .nice-ai {
 .nc-side-view[aria-pressed="true"] { background:var(--tint, var(--surface)); color:var(--text); }
 .nc-side-pane { background:var(--bg); }
 .nc-side-bar a.web-pane-btn { text-decoration:none; }
+.nc-side-notice { flex-shrink:0; margin:0; padding:10px 16px; border-bottom:1px solid var(--border); }
 .nc-side-body { flex:1; min-height:0; display:flex; flex-direction:column; overflow-y:auto; }
 .nc-frame { flex:1; width:100%; min-height:0; border:0; color-scheme:light; background:Canvas; }
 .nc-reader { padding:16px 20px 32px; color:var(--text); font-size:var(--text-sm); line-height:var(--lh-base); overflow-wrap:anywhere; }
-.nc-reader-title { margin:0 0 4px; font-size:var(--text-lg); font-weight:var(--fw-bold); line-height:var(--lh-snug); }
+.nc-reader-title { margin:0 0 16px; font-size:var(--text-lg); font-weight:var(--fw-bold); line-height:var(--lh-snug); }
 .nc-reader p { margin:0 0 10px; }
 .nc-reader-empty { margin:0; padding:24px 20px; color:var(--text-muted); font-size:var(--text-sm); line-height:var(--lh-base); }
 
@@ -11573,7 +11574,7 @@ body.preview-active .nice-ai {
   .nc-dock { padding:8px 12px 12px; }
   .nc-thread { padding:16px 12px 8px; }
   .nc-head { padding:10px 12px; }
-  .nc .nc-prompt textarea.nc-input, .nc-title-input, .nc-side-bar input { font-size:16px; } /* iOS zooms into smaller inputs */
+  .nc .nc-prompt textarea.nc-input, .nc-title-input, .nc-side .web-pane .web-pane-bar input { font-size:16px; } /* iOS zooms into smaller inputs */
   /* The Browser panel covers the chat on a phone; its close button returns. */
   .nc-side { position:absolute; inset:0; z-index:5; width:auto; min-width:0; border-left:0; }
   .nc-split { position:relative; }

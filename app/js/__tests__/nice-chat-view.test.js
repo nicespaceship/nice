@@ -786,6 +786,68 @@ describe('NiceChatView web search', () => {
     expect(ChatBrowse.read).not.toHaveBeenCalledWith('javascript:alert(1)', expect.anything());
   });
 
+  it('reads typed addresses as a browser does, and a refused one changes nothing', async () => {
+    mount('/');
+    el.querySelector('#nc-browse').click();
+    const read = new Map();
+    ChatBrowse.read = vi.fn(async (url) => { const p = { url, title: 'T ' + url, text: 'Body' }; read.set(url, p); return p; });
+    ChatBrowse.page = (url) => read.get(url) || null;
+    replies = [{ text: 'Answer', done: true, search: { citations: [{ url: 'https://one.test/', title: 'A' }] } }];
+    type('Cats?');
+    send();
+    await settle();
+    el.querySelector('.nc-sources-list a').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await settle();
+    const go = async (text) => {
+      el.querySelector('#nc-side-url').value = text;
+      el.querySelector('#nc-side-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await settle();
+    };
+    await go('example.com:8080/x');
+    expect(ChatBrowse.read).toHaveBeenLastCalledWith('https://example.com:8080/x', lastSession);
+    await go('localhost:3000');
+    expect(ChatBrowse.read).toHaveBeenLastCalledWith('http://localhost:3000/', lastSession);
+    const calls = ChatBrowse.read.mock.calls.length;
+    for (const bad of ['javascript:x', 'https://me:pw@bank.test/', 'not an address', 'data:text/html,hi']) {
+      await go(bad);
+      expect(el.querySelector('.nc-side-notice')).not.toBeNull();
+    }
+    expect(ChatBrowse.read.mock.calls.length).toBe(calls);
+    expect(el.querySelector('.nc-side-tab span').textContent).toBe('T http://localhost:3000/');
+    el.querySelector('[data-act="side-back"]').click();
+    await settle();
+    expect(el.querySelector('#nc-side-url').value).toBe('https://example.com:8080/x');
+    expect(el.querySelector('.nc-side-notice')).toBeNull();
+    el.querySelector('[data-act="side-back"]').click();
+    await settle();
+    expect(el.querySelector('#nc-side-url').value).toBe('https://one.test/');
+    expect(el.querySelector('[data-act="side-back"]').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('keeps what the user is typing in the address bar when the panel redraws, and Escape puts the address back', async () => {
+    mount('/');
+    el.querySelector('#nc-browse').click();
+    let finish;
+    ChatBrowse.read = vi.fn((url) => new Promise((res) => { finish = () => res({ url, title: 'T', text: 'Body' }); }));
+    ChatBrowse.page = () => null;
+    replies = [{ text: 'Answer', done: true, search: { citations: [{ url: 'https://one.test/', title: 'A' }] } }];
+    type('Cats?');
+    send();
+    await settle();
+    el.querySelector('.nc-sources-list a').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    const input = el.querySelector('#nc-side-url');
+    input.focus();
+    input.value = 'two.te';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    finish();
+    await settle();
+    const after = el.querySelector('#nc-side-url');
+    expect(after.value).toBe('two.te');
+    expect(document.activeElement).toBe(after);
+    after.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(el.querySelector('#nc-side-url').value).toBe('https://one.test/');
+  });
+
   it('reads the page again, fresh, on Reload', async () => {
     mount('/');
     el.querySelector('#nc-browse').click();
