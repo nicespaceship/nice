@@ -700,9 +700,8 @@ describe('NiceChatView web search', () => {
     el.querySelector('[data-act="side-frame"]').click();
     const frame = el.querySelector('.nc-side iframe.nc-frame');
     expect(frame.getAttribute('src')).toBe('https://ok.test/a');
-    const sandbox = frame.getAttribute('sandbox').split(/\s+/);
-    expect(sandbox).toContain('allow-scripts');
-    expect(sandbox).not.toContain('allow-same-origin');
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(el.querySelector('.nc-side-title').textContent).toBe('ok.test');
     expect(frame.getAttribute('referrerpolicy')).toBe('no-referrer');
     expect(el.querySelector('.nc-reader')).toBeNull();
     // The next source keeps the choice, and reads as text where it can't be framed.
@@ -717,6 +716,30 @@ describe('NiceChatView web search', () => {
     el.querySelector('[data-act="side-unframe"]').click();
     expect(el.querySelector('.nc-side iframe')).toBeNull();
     expect(el.querySelector('.nc-reader-title').textContent).toBe('T https://ok.test/a');
+  });
+
+  it('never frames a page a reply read on its own, even with Live view on', async () => {
+    mount('/');
+    el.querySelector('#nc-browse').click();
+    const read = new Map();
+    ChatBrowse.read = vi.fn(async (url) => { const p = { url, title: 'T', text: 'Body', frameable: true }; read.set(url, p); return p; });
+    ChatBrowse.page = (url) => read.get(url) || null;
+    replies = [{ text: 'Answer', done: true, search: { citations: [{ url: 'https://ok.test/a', title: 'A' }] } }];
+    type('Cats?');
+    send();
+    await settle();
+    el.querySelector('.nc-sources-list a').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await settle();
+    el.querySelector('[data-act="side-frame"]').click();
+    expect(el.querySelector('.nc-frame')).not.toBeNull();
+    release = 'hold';
+    type('Read https://example.com/a');
+    send();
+    await settle();
+    expect(el.querySelector('.nc-frame')).toBeNull();
+    expect(el.querySelector('[data-act="side-frame"]')).toBeNull();
+    release();
+    await settle();
   });
 
   it('says when a source couldn\'t be read', async () => {

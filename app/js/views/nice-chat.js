@@ -814,7 +814,9 @@ const NiceChatView = (() => {
     const live = _desk() && _sideLive;
     const framed = _framedPage(url);
     const frameAct = framed ? `<button type="button" class="nc-side-act" data-act="side-unframe">Page text</button>`
-      : !_desk() && _canFrame(url) ? `<button type="button" class="nc-side-act" data-act="side-frame">Live view</button>` : '';
+      : !_desk() && url && url === _sideUrl && _canFrame(url) ? `<button type="button" class="nc-side-act" data-act="side-frame">Live view</button>` : '';
+    let host = '';
+    if (framed) { try { host = new URL(framed).host.replace(/^www\./, ''); } catch { host = ''; } }
     const act = live
       ? `<button type="button" class="nc-side-act" data-act="side-text">Page text</button>`
       : url ? (_desk()
@@ -823,18 +825,20 @@ const NiceChatView = (() => {
       : '';
     return `<aside class="nc-side" aria-label="Browser">
       <div class="nc-side-head">
-        <span class="nc-side-title">Browser</span>
+        <span class="nc-side-title"${host ? ` title="${_attr(host)}"` : ''}>${host ? `<span class="nc-side-host">${_esc(host)}</span>` : 'Browser'}</span>
         <span class="nc-side-acts">${act}<button type="button" class="nc-btn" data-act="side-close" aria-label="Close the browser" title="Close">${Utils.icon('x', 'icon-sm')}</button></span>
       </div>
       <div class="nc-side-body" id="nc-side-body">${live ? '' : framed ? _frameHTML(framed) : _readerHTML(url)}</div>
     </aside>`;
   }
 
-  // Website: the page a source opened, as its site draws it, when its own
-  // headers allow framing (browser-proxy says so). Sandboxed without its
-  // origin: no cookies, storage or sign-ins, nothing it can reach of La
-  // Forge, no referrer and no device permissions. The text stays what the
-  // model reads.
+  // Website: a source the user opened, as its site draws it, when its own
+  // headers allow framing (browser-proxy says so). Never a page a reply
+  // chose to read. Sandboxed to scripts alone: no origin of its own (its
+  // script can't touch cookies or storage), no forms, no popups (Open in a
+  // new tab is for that) and no way to move La Forge's page; no referrer
+  // and no device permissions. The panel names its host so it can't pass
+  // for La Forge. The text stays what the model reads.
   function _canFrame(url) {
     if (!url || !/^https:\/\//i.test(url)) return false;
     const page = (typeof ChatBrowse !== 'undefined' ? ChatBrowse.page(url) : null) || _keptPage(url);
@@ -842,11 +846,11 @@ const NiceChatView = (() => {
   }
 
   function _framedPage(url) {
-    return !_desk() && _sideFrame && _canFrame(url) ? url : null;
+    return !_desk() && _sideFrame && url && url === _sideUrl && _canFrame(url) ? url : null;
   }
 
   function _frameHTML(url) {
-    return `<iframe class="nc-frame" src="${_attr(url)}" title="${_attr('The page at ' + url)}" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" allow="" loading="lazy"></iframe>`;
+    return `<iframe class="nc-frame" src="${_attr(url)}" title="${_attr('The page at ' + url)}" sandbox="allow-scripts" referrerpolicy="no-referrer" allow="" loading="lazy"></iframe>`;
   }
 
   function _setFrame(on) {
@@ -1097,7 +1101,7 @@ const NiceChatView = (() => {
     _route = null;
   }
 
-  function _resetForTest() { _turns.clear(); _draft = {}; _files = {}; _browseDraft = {}; _sideOpen = false; _sideLive = false; _sideUrl = null; _sideReading = null; _sideError = null; _sentFiles.clear(); }
+  function _resetForTest() { _turns.clear(); _draft = {}; _files = {}; _browseDraft = {}; _sideOpen = false; _sideLive = false; _sideFrame = false; _sideUrl = null; _sideReading = null; _sideError = null; _sentFiles.clear(); }
 
   return { title, render, destroy, newProject, newChat, _resetForTest };
 })();
