@@ -26,6 +26,8 @@ const NiceChatView = (() => {
   let _sideOpen = false;    // the Browser panel beside a chat
   let _webPane = null;      // BrowserPanel mounted in it (desktop app)
   let _sideLive = false;    // desktop: the panel shows the shared browser, not the page text
+  let _sideBack = [];       // website: pages opened in the panel before this one
+  let _sideFwd = [];        // and after it, once Back was used
   let _sideFrame = false;   // website: the panel shows the page itself in a sandboxed frame, where the page allows it
   let _sideUrl = null;      // the page the user opened in the panel (a source), over the one read last
   let _sideReading = null;  // web: the source being read for the panel
@@ -95,10 +97,11 @@ const NiceChatView = (() => {
     if (p.startsWith('/chat/')) _route = { kind: 'chat', id: params && params.id };
     else if (p.startsWith('/project/')) _route = { kind: 'project', id: params && params.id };
     else _route = { kind: 'home', id: null };
-    _sideUrl = null; _sideReading = null; _sideError = null;
+    _sideUrl = null; _sideReading = null; _sideError = null; _sideBack = []; _sideFwd = [];
 
     el.classList.add('view-no-scroll');
     el.addEventListener('click', _onClick);
+    el.addEventListener('submit', _onSubmit);
     _onStore = (e) => _storeChanged(e.detail || {});
     document.addEventListener(ChatStore.EVENT, _onStore);
     _show();
@@ -309,6 +312,15 @@ const NiceChatView = (() => {
     });
   }
 
+  // The panel's address bar; the prompt has its own submit.
+  function _onSubmit(e) {
+    if (!e.target || e.target.id !== 'nc-side-form') return;
+    e.preventDefault();
+    const input = e.target.querySelector('#nc-side-url');
+    if (_desk()) { if (input && input.value.trim()) _openSource(/^[a-z][a-z0-9+.-]*:/i.test(input.value.trim()) ? input.value.trim() : 'https://' + input.value.trim()); return; }
+    _sideGo(input && input.value);
+  }
+
   function _onClick(e) {
     // A source, a page a reply read, or a link in a reply opens in the
     // Browser panel. A click with a modifier (a new tab, a new window) is
@@ -328,10 +340,11 @@ const NiceChatView = (() => {
     else if (btn.dataset.act === 'side') _setSide(!_sideOpen);
     else if (btn.dataset.act === 'chat-menu') _toggleChatMenu(btn);
     else if (btn.dataset.act === 'side-close') _setSide(false);
-    else if (btn.dataset.act === 'side-live') _setLive(true);
-    else if (btn.dataset.act === 'side-text') _setLive(false);
-    else if (btn.dataset.act === 'side-frame') _setFrame(true);
-    else if (btn.dataset.act === 'side-unframe') _setFrame(false);
+    else if (btn.dataset.act === 'side-view-live') { if (_desk()) _setLive(true); else _setFrame(true); }
+    else if (btn.dataset.act === 'side-view-text') { if (_desk()) _setLive(false); else _setFrame(false); }
+    else if (btn.dataset.act === 'side-back') { if (btn.getAttribute('aria-disabled') !== 'true') _sideNav('back'); }
+    else if (btn.dataset.act === 'side-forward') { if (btn.getAttribute('aria-disabled') !== 'true') _sideNav('forward'); }
+    else if (btn.dataset.act === 'side-reload') { if (btn.getAttribute('aria-disabled') !== 'true') _sideReload(); }
     else if (btn.dataset.act === 'unfile') {
       const place = _place();
       _files[place] = (_files[place] || []).filter(f => f.id !== btn.dataset.id);
@@ -784,8 +797,11 @@ const NiceChatView = (() => {
   // The user opened a source, or a page a reply read. The desktop app shows
   // it in the shared browser (the user's own click, so their sign-ins are
   // theirs to use); the website reads it through the server as text.
-  function _openSource(url) {
+  function _openSource(url, how) {
     if (!_el || !_route || _route.kind !== 'chat' || !/^https?:\/\//i.test(String(url || ''))) return;
+    // A new page joins the panel's history, as a browser's tab keeps one;
+    // Back and Forward walk it without adding to it.
+    if (!how && _sideUrl && _sideUrl !== url) { _sideBack.push(_sideUrl); _sideFwd = []; }
     _sideUrl = url;
     _sideOpen = true;
     _sideError = null;
@@ -802,10 +818,49 @@ const NiceChatView = (() => {
     if (_sideReading) _readSource(url);
   }
 
-  async function _readSource(url) {
+  function _sideNav(dir) {
+    const from = dir === 'back' ? _sideBack : _sideFwd;
+    const to = dir === 'back' ? _sideFwd : _sideBack;
+    if (!from.length) return;
+    if (_sideUrl) to.push(_sideUrl);
+    _openSource(from.pop(), 'history');
+  }
+
+  // Reload: a framed page loads again; its text is read again, fresh.
+  function _sideReload() {
+    const url = _shownUrl();
+    if (!url || !_el) return;
+    const frame = _el.querySelector('.nc-frame');
+    if (frame) { frame.src = url; return; }
+    if (_desk() || typeof ChatBrowse === 'undefined') return;
+    _sideError = null;
+    _sideReading = url;
+    const side = _el.querySelector('.nc-side');
+    if (side) side.outerHTML = _sideHTML();
+    _readSource(url, { fresh: true });
+  }
+
+  // An address the user typed (https assumed) opens in the panel.
+  function _sideGo(raw) {
+    let text = String(raw || '').trim();
+    if (!text) return;
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(text)) text = 'https://' + text;
+    let url;
+    try { url = new URL(text); } catch { url = null; }
+    if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) {
+      _sideError = { url: text, message: 'Only http and https addresses open here.' };
+      _sideUrl = text;
+      const side = _el && _el.querySelector('.nc-side');
+      if (side) side.outerHTML = _sideHTML();
+      return;
+    }
+    _openSource(url.href);
+  }
+
+  async function _readSource(url, opts) {
     const s = ChatBrowse.session();
     s.allow([url]);
-    try { await ChatBrowse.read(url, s); }
+    try { await (opts ? ChatBrowse.read(url, s, opts) : ChatBrowse.read(url, s)); }
     catch (e) { if (_sideReading === url) _sideError = { url, message: (e && e.message) || String(e) }; }
     // The page moved on (another chat, another source) while it read.
     if (!_el || _sideReading !== url) return;
@@ -817,26 +872,43 @@ const NiceChatView = (() => {
   // The panel shows the page a reply read, or a source the user opened, as
   // text: pages are read through the server, never in the desktop app's
   // signed-in browser. There the user can open it in the browser themself.
+  // The panel looks like a browser: a tab with the page's title over a bar
+  // with Back, Forward, Reload and the address. Text and Live switch what
+  // the page shows as: its text, which the model reads, or the page itself
+  // (the desktop app's shared browser, or on the website a sandboxed frame
+  // where the page allows one). In the desktop app's live view the shared
+  // browser draws its own bar.
   function _sideHTML() {
     const url = _shownUrl();
     const live = _desk() && _sideLive;
     const framed = _framedPage(url);
-    const frameAct = framed ? `<button type="button" class="nc-side-act" data-act="side-unframe">Page text</button>`
-      : !_desk() && url && url === _sideUrl && _canFrame(url) ? `<button type="button" class="nc-side-act" data-act="side-frame">Live view</button>` : '';
+    const page = url && typeof ChatBrowse !== 'undefined' ? (ChatBrowse.page(url) || _keptPage(url)) : (url ? _keptPage(url) : null);
     let host = '';
-    if (framed) { try { host = new URL(framed).host.replace(/^www\./, ''); } catch { host = ''; } }
-    const act = live
-      ? `<button type="button" class="nc-side-act" data-act="side-text">Page text</button>`
-      : url ? (_desk()
-        ? `<button type="button" class="nc-side-act" data-act="side-live">Open in browser</button>`
-        : `${frameAct}<a class="nc-side-act" href="${_attr(url)}" target="_blank" rel="noopener noreferrer">Open in a new tab</a>`)
-      : '';
+    try { host = url ? new URL(url).host.replace(/^www\./, '') : ''; } catch { host = ''; }
+    const tabTitle = live ? 'Browser' : (page && page.title) || host || 'New tab';
+    const canLive = _desk() ? !!url : !!(url && url === _sideUrl && _canFrame(url));
+    const isLive = live || !!framed;
+    const views = canLive || isLive ? `<div class="nc-side-views" role="group" aria-label="Show the page as">
+        <button type="button" class="nc-side-view" data-act="side-view-text" aria-pressed="${isLive ? 'false' : 'true'}">Text</button>
+        <button type="button" class="nc-side-view" data-act="side-view-live" aria-pressed="${isLive ? 'true' : 'false'}">Live</button>
+      </div>` : '';
+    const off = (on) => on ? '' : ' aria-disabled="true"';
+    const bar = live ? '' : `<form class="web-pane-bar nc-side-bar" id="nc-side-form" role="search" aria-label="Address">
+        <button type="button" class="web-pane-btn" data-act="side-back" aria-label="Back" title="Back"${off(_sideBack.length && !_desk())}>${Utils.icon('arrow-left', 'icon-sm')}</button>
+        <button type="button" class="web-pane-btn web-pane-fwd" data-act="side-forward" aria-label="Forward" title="Forward"${off(_sideFwd.length && !_desk())}>${Utils.icon('arrow-left', 'icon-sm')}</button>
+        <button type="button" class="web-pane-btn" data-act="side-reload" aria-label="Reload" title="Reload"${off(url && !_desk())}>${Utils.icon('refresh', 'icon-sm')}</button>
+        <input id="nc-side-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" aria-label="Address" placeholder="Type an address" value="${_attr(url || '')}">
+        ${url && /^https?:\/\//i.test(url) ? `<a class="web-pane-btn" href="${_attr(url)}" target="_blank" rel="noopener noreferrer" aria-label="Open in a new tab" title="Open in a new tab">${Utils.icon('external', 'icon-sm')}</a>` : ''}
+      </form>`;
     return `<aside class="nc-side" aria-label="Browser">
-      <div class="nc-side-head">
-        <span class="nc-side-title"${host ? ` title="${_attr(host)}"` : ''}>${host ? `<span class="nc-side-host">${_esc(host)}</span>` : 'Browser'}</span>
-        <span class="nc-side-acts">${act}<button type="button" class="nc-btn" data-act="side-close" aria-label="Close the browser" title="Close">${Utils.icon('x', 'icon-sm')}</button></span>
+      <div class="nc-side-tabs">
+        <div class="nc-side-tab" title="${_attr(tabTitle)}">${Utils.icon('globe', 'icon-sm')}<span>${_esc(tabTitle)}</span></div>
+        <div class="nc-side-acts">${views}<button type="button" class="web-pane-btn" data-act="side-close" aria-label="Close the browser" title="Close">${Utils.icon('x', 'icon-sm')}</button></div>
       </div>
-      <div class="nc-side-body" id="nc-side-body">${live ? '' : framed ? _frameHTML(framed) : _readerHTML(url)}</div>
+      <div class="web-pane nc-side-pane">
+        ${bar}
+        <div class="nc-side-body" id="nc-side-body">${live ? '' : framed ? _frameHTML(framed) : _readerHTML(url)}</div>
+      </div>
     </aside>`;
   }
 
@@ -871,15 +943,14 @@ const NiceChatView = (() => {
   function _readerHTML(url) {
     if (!url) return `<p class="nc-reader-empty">Pages a reply reads show here, and the sources under a reply open here. Turn on web search (the globe in the prompt) and ask about something on the web.</p>`;
     const page = (typeof ChatBrowse !== 'undefined' ? ChatBrowse.page(url) : null) || _keptPage(url);
+    // The address bar above shows where the page is from.
     const href = /^https?:\/\//i.test(url) ? url : '';
-    const link = href ? `<a class="nc-reader-url" href="${_attr(href)}" target="_blank" rel="noopener noreferrer">${_esc(href)}</a>` : '';
-    if (_sideReading === url) return `<article class="nc-reader">${link}<p class="nc-working"><span class="status-dot dot-a" aria-hidden="true"></span>Reading the page…</p></article>`;
-    if (_sideError && _sideError.url === url) return `<article class="nc-reader">${link}<p class="nc-note"><span class="status-dot dot-r" aria-hidden="true"></span>${_esc('That page could not be read: ' + _sideError.message)}</p></article>`;
-    if (!page) return `<article class="nc-reader"><h2 class="nc-reader-title">The page this chat read last</h2>${link}<p class="nc-muted">Its text isn't kept after a reload. Open the page to see it.</p></article>`;
+    if (_sideReading === url) return `<article class="nc-reader"><p class="nc-working"><span class="status-dot dot-a" aria-hidden="true"></span>Reading the page…</p></article>`;
+    if (_sideError && _sideError.url === url) return `<article class="nc-reader"><p class="nc-note"><span class="status-dot dot-r" aria-hidden="true"></span>${_esc('That page could not be read: ' + _sideError.message)}</p></article>`;
+    if (!page) return `<article class="nc-reader"><h2 class="nc-reader-title">The page this chat read last</h2><p class="nc-muted">Its text isn't kept after a reload. Reload the page to read it again.</p></article>`;
     const paras = String(page.text || '').slice(0, 20000).split(/\n{2,}|\n/).map(t => t.trim()).filter(Boolean).slice(0, 200);
     return `<article class="nc-reader">
       <h2 class="nc-reader-title">${_esc(page.title || href)}</h2>
-      ${link}
       ${paras.map(t => `<p>${_esc(t)}</p>`).join('')}
     </article>`;
   }
@@ -1322,7 +1393,7 @@ const NiceChatView = (() => {
     if (_onStore) document.removeEventListener(ChatStore.EVENT, _onStore);
     if (_webPane) { _webPane.unmount(); _webPane = null; }
     if (_onModels && typeof OwnKeys !== 'undefined' && OwnKeys.EVENT) document.removeEventListener(OwnKeys.EVENT, _onModels);
-    if (_el) { _el.removeEventListener('click', _onClick); _el.classList.remove('view-no-scroll'); }
+    if (_el) { _el.removeEventListener('submit', _onSubmit); _el.removeEventListener('click', _onClick); _el.classList.remove('view-no-scroll'); }
     _onStore = null;
     _onModels = null;
     _shown = null;
@@ -1330,7 +1401,7 @@ const NiceChatView = (() => {
     _route = null;
   }
 
-  function _resetForTest() { _turns.clear(); _draft = {}; _files = {}; _browseDraft = {}; _sideOpen = false; _sideLive = false; _sideFrame = false; _sideUrl = null; _sideReading = null; _sideError = null; _sentFiles.clear(); }
+  function _resetForTest() { _turns.clear(); _draft = {}; _files = {}; _browseDraft = {}; _sideOpen = false; _sideLive = false; _sideFrame = false; _sideBack = []; _sideFwd = []; _sideUrl = null; _sideReading = null; _sideError = null; _sentFiles.clear(); }
 
   return { title, render, destroy, newProject, newChat, _chatMarkdown, _resetForTest };
 })();
