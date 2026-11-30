@@ -11412,14 +11412,28 @@ body.preview-active .nice-ai {
 
 /* A chat: its name over the thread. */
 .nc-head {
-  display:flex; align-items:baseline; gap:12px; flex-shrink:0; min-width:0;
-  padding:12px 24px; border-bottom:1px solid var(--border); background:var(--bg);
+  display:flex; align-items:center; justify-content:space-between; gap:12px; flex-shrink:0; min-width:0;
+  padding:8px 16px 8px 24px; border-bottom:1px solid var(--border); background:var(--bg);
 }
-.nc-title {
+.nc-head-name { display:flex; align-items:center; gap:4px; min-width:0; }
+.nc-title, .nc-title-input {
   margin:0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-  color:var(--text); font-size:var(--text-base); font-weight:var(--fw-medium); line-height:var(--lh-snug);
+  color:var(--text); font-family:var(--font-b); font-size:var(--text-base); font-weight:var(--fw-regular); line-height:var(--lh-snug);
 }
-.nc-head-project { flex-shrink:0; color:var(--text-muted); font-size:var(--text-sm); }
+.nc-title-input { flex:1; width:min(420px, 100%); padding:3px 8px; border:1px solid var(--border-hi, var(--border)); border-radius:calc(var(--radius) * .75); background:var(--bg); outline:none; }
+.nc-title-input:focus-visible { border-color:var(--accent); }
+.nc-head-project { flex-shrink:0; max-width:40%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-muted); font-size:var(--text-base); text-decoration:none; }
+.nc-head-project:hover { color:var(--text); }
+.nc-head-sep { flex-shrink:0; color:var(--text-muted); padding:0 2px; }
+.nc-head-acts { display:flex; align-items:center; gap:4px; flex-shrink:0; }
+.nc-head-btn[aria-expanded="true"] { color:var(--text); background:var(--tint, var(--surface)); }
+.side-popover.nc-chat-menu, .side-popover.nc-chat-submenu { position:fixed; bottom:auto; right:auto; margin:0; min-width:220px; z-index:303; max-height:calc(100dvh - var(--app-banner-height, 0px) - 16px); overflow-y:auto; }
+.side-popover.nc-chat-menu .side-divider, .side-popover.nc-chat-submenu .side-divider { margin:6px 0; }
+.nc-menu-item { justify-content:space-between; gap:24px; }
+.nc-menu-item > span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
+.nc-menu-key { font-family:var(--font-b); font-size:var(--text-xs); color:var(--text-muted); }
+.nc-menu-item.is-danger, .nc-menu-item.is-danger:hover, .nc-menu-item.is-danger:focus-visible { color:var(--color-error, #e5484d); }
+.nc-menu-empty { margin:0; padding:6px 12px; color:var(--text-muted); font-size:var(--text-sm); }
 .nc-thread { flex:1; min-height:0; overflow-y:auto; padding:24px 24px 8px; }
 .nc-thread-inner { display:flex; flex-direction:column; gap:20px; max-width:760px; margin:0 auto; }
 .nc-msg { color:var(--text); font-size:var(--text-base); line-height:var(--lh-base); overflow-wrap:anywhere; }
@@ -11501,7 +11515,7 @@ body.preview-active .nice-ai {
 .nc-split { display:flex; height:100%; min-height:0; }
 .nc-split > .nc { flex:1; min-width:0; }
 .nc-head-btn {
-  margin-left:auto; align-self:center; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;
+  align-self:center; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;
   width:30px; height:30px; padding:0; border:0; border-radius:calc(var(--radius) * .75);
   background:transparent; color:var(--text-muted); cursor:pointer;
 }
@@ -11550,7 +11564,7 @@ body.preview-active .nice-ai {
   .nc-dock { padding:8px 12px 12px; }
   .nc-thread { padding:16px 12px 8px; }
   .nc-head { padding:10px 12px; }
-  .nc .nc-prompt textarea.nc-input { font-size:16px; } /* iOS zooms into smaller inputs */
+  .nc .nc-prompt textarea.nc-input, .nc-title-input { font-size:16px; } /* iOS zooms into smaller inputs */
   /* The Browser panel covers the chat on a phone; its close button returns. */
   .nc-side { position:absolute; inset:0; z-index:5; width:auto; min-width:0; border-left:0; }
   .nc-split { position:relative; }

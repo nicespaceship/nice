@@ -152,6 +152,45 @@ const ChatStore = (() => {
     return c;
   }
 
+  // Into a project, or out of any (null).
+  function moveChat(id, projectId) {
+    const data = _read();
+    const c = data.chats.find(x => x.id === id);
+    if (!c) return null;
+    const pid = projectId && data.projects.some(p => p.id === projectId) ? projectId : null;
+    if (c.project_id === pid) return c;
+    c.project_id = pid;
+    _write(data, { type: 'chat', id, moved: true });
+    return c;
+  }
+
+  // A new chat with this one's conversation so far, to take another way.
+  // A reply still being written stays behind. Linked pages come along with
+  // their text, so the fork's model has what the thread was built on; the
+  // account's page-text budget (_trimPages) still holds.
+  function forkChat(id) {
+    const data = _read();
+    const c = data.chats.find(x => x.id === id);
+    if (!c) return null;
+    const now = _now();
+    const title = c.title ? _clean(c.title + ' (fork)', TITLE_MAX) : '';
+    const f = { id: _id(), project_id: c.project_id || null, title, model: c.model || null, created_at: now, updated_at: now, ...(c.browse ? { browse: true } : {}) };
+    data.chats.push(f);
+    data.messages[f.id] = (data.messages[id] || [])
+      .filter(m => m.status !== 'pending')
+      .map(m => {
+        const copy = JSON.parse(JSON.stringify(m));
+        copy.id = _id();
+        // Its own time, so the page-text budget trims the fork before the
+        // chat it came from.
+        copy.created_at = now;
+        return copy;
+      });
+    _trimPages(data);
+    _write(data, { type: 'chat', id: f.id });
+    return f;
+  }
+
   function deleteChat(id) {
     const data = _read();
     if (!data.chats.some(c => c.id === id)) return false;
@@ -302,7 +341,7 @@ const ChatStore = (() => {
   return {
     EVENT, TITLE_MAX, NAME_MAX,
     init, projects, project, createProject, renameProject, deleteProject,
-    chats, chat, createChat, renameChat, setChatModel, setChatBrowse, deleteChat,
+    chats, chat, createChat, renameChat, setChatModel, setChatBrowse, moveChat, forkChat, deleteChat,
     messages, addMessage, updateMessage, removeMessage,
     _reset,
   };

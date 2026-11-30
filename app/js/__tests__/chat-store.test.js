@@ -194,3 +194,34 @@ describe('ChatStore web search and steps', () => {
     expect(cleared.searchNote).toBeUndefined();
   });
 });
+
+describe('ChatStore moving and forking a chat', () => {
+  it('moves a chat into a project and out again, ignoring an unknown project', () => {
+    const p = ChatStore.createProject('Launch');
+    const c = ChatStore.createChat();
+    expect(ChatStore.moveChat(c.id, p.id).project_id).toBe(p.id);
+    expect(ChatStore.chats(p.id).map(x => x.id)).toEqual([c.id]);
+    expect(ChatStore.moveChat(c.id, 'nope').project_id).toBe(null);
+    expect(ChatStore.chats(null).map(x => x.id)).toContain(c.id);
+    expect(ChatStore.moveChat('missing', p.id)).toBe(null);
+  });
+
+  it('forks a chat: same project, model and search, the finished messages and their pages', () => {
+    const p = ChatStore.createProject('Launch');
+    const c = ChatStore.createChat({ projectId: p.id, model: 'gpt-5-mini' });
+    ChatStore.setChatBrowse(c.id, true);
+    const u = ChatStore.addMessage(c.id, { role: 'user', text: 'Plan the launch' });
+    ChatStore.updateMessage(c.id, u.id, { pages: [{ url: 'https://a.test/', title: 'A', text: 'long page text' }] });
+    ChatStore.addMessage(c.id, { role: 'assistant', text: 'Here is a plan', model: 'gpt-5-mini' });
+    ChatStore.addMessage(c.id, { role: 'assistant', text: '', status: 'pending' });
+    const f = ChatStore.forkChat(c.id);
+    expect(f.id).not.toBe(c.id);
+    expect(f).toMatchObject({ project_id: p.id, model: 'gpt-5-mini', title: 'Plan the launch (fork)', browse: true });
+    const msgs = ChatStore.messages(f.id);
+    expect(msgs.map(m => [m.role, m.text])).toEqual([['user', 'Plan the launch'], ['assistant', 'Here is a plan']]);
+    expect(msgs[0].pages).toEqual([{ url: 'https://a.test/', title: 'A', text: 'long page text' }]);
+    expect(new Set([...msgs, ...ChatStore.messages(c.id)].map(m => m.id)).size).toBe(5);
+    expect(ChatStore.messages(c.id)[0].pages[0].text).toBe('long page text');
+    expect(ChatStore.forkChat('missing')).toBe(null);
+  });
+});

@@ -825,3 +825,146 @@ describe('NiceChatView Browser panel in the desktop app', () => {
     await settle();
   });
 });
+
+describe('NiceChatView chat header and menu', () => {
+  const seed = () => {
+    const p = ChatStore.createProject('Launch');
+    const c = ChatStore.createChat({ title: 'Plan it' });
+    ChatStore.addMessage(c.id, { role: 'user', text: 'Plan the launch' });
+    ChatStore.addMessage(c.id, { role: 'assistant', text: 'Step one', model: 'gemini-2-5-flash' });
+    return { p, c };
+  };
+  const menuBtn = () => el.querySelector('[data-act="chat-menu"]');
+  const menu = () => document.querySelector('.nc-chat-menu');
+  const key = (target, k) => target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+
+  it('shows the title in regular weight with a menu button and the Browser button', () => {
+    const { c } = seed();
+    mount('/chat/' + c.id, { id: c.id });
+    expect(el.querySelector('.nc-title').textContent).toBe('Plan it');
+    expect(menuBtn().getAttribute('aria-haspopup')).toBe('menu');
+    expect(el.querySelector('.nc-head-acts [data-act="side"]')).not.toBeNull();
+  });
+
+  it('opens the menu with its items, focuses the first, and closes on Escape back to the button', () => {
+    const { c } = seed();
+    mount('/chat/' + c.id, { id: c.id });
+    menuBtn().click();
+    expect(menuBtn().getAttribute('aria-expanded')).toBe('true');
+    expect([...menu().querySelectorAll(':scope > [role="menuitem"] > span')].map(s => s.textContent))
+      .toEqual(['Move to project', 'Rename', 'Fork', 'Copy as Markdown', 'Delete']);
+    expect(document.activeElement.dataset.act).toBe('move');
+    key(document.activeElement, 'ArrowDown');
+    expect(document.activeElement.dataset.act).toBe('rename');
+    key(document.activeElement, 'Escape');
+    expect(menu()).toBeNull();
+    expect(document.activeElement).toBe(menuBtn());
+    menuBtn().click();
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(menu()).toBeNull();
+  });
+
+  it('renames in place with R: Enter keeps the name, Escape puts the old one back', () => {
+    const { c } = seed();
+    mount('/chat/' + c.id, { id: c.id });
+    menuBtn().click();
+    key(document.activeElement, 'r');
+    const input = el.querySelector('.nc-title-input');
+    expect(document.activeElement).toBe(input);
+    input.value = 'Launch plan';
+    key(input, 'Enter');
+    expect(ChatStore.chat(c.id).title).toBe('Launch plan');
+    expect(el.querySelector('.nc-title').textContent).toBe('Launch plan');
+    menuBtn().click();
+    key(document.activeElement, 'R');
+    const again = el.querySelector('.nc-title-input');
+    again.value = 'Nope';
+    key(again, 'Escape');
+    expect(ChatStore.chat(c.id).title).toBe('Launch plan');
+    expect(el.querySelector('.nc-title').textContent).toBe('Launch plan');
+  });
+
+  it('forks with F and opens the fork', () => {
+    const { c } = seed();
+    mount('/chat/' + c.id, { id: c.id });
+    menuBtn().click();
+    key(document.activeElement, 'f');
+    const fork = ChatStore.chats(null).find(x => x.id !== c.id);
+    expect(fork.title).toBe('Plan it (fork)');
+    expect(mocks.Router.navigate).toHaveBeenLastCalledWith('#/chat/' + encodeURIComponent(fork.id));
+    expect(ChatStore.messages(fork.id).map(m => m.text)).toEqual(['Plan the launch', 'Step one']);
+  });
+
+  it('moves the chat into a project from its submenu, and out again', () => {
+    const { p, c } = seed();
+    mount('/chat/' + c.id, { id: c.id });
+    menuBtn().click();
+    key(document.activeElement, 'ArrowRight');
+    const sub = document.querySelector('.nc-chat-submenu');
+    expect([...sub.querySelectorAll('[role="menuitemradio"] > span')].map(s => s.textContent)).toEqual(['Launch', 'No project']);
+    expect(sub.querySelector('[aria-checked="true"]').dataset.project).toBe('');
+    sub.querySelector(`[data-project="${p.id}"]`).click();
+    expect(ChatStore.chat(c.id).project_id).toBe(p.id);
+    expect(menu()).toBeNull();
+    expect(el.querySelector('.nc-head-project').textContent).toBe('Launch');
+    menuBtn().click();
+    key(document.activeElement, 'ArrowRight');
+    document.querySelector('.nc-chat-submenu [data-project=""]').click();
+    expect(ChatStore.chat(c.id).project_id).toBe(null);
+    expect(el.querySelector('.nc-head-project')).toBeNull();
+  });
+
+  it('copies the chat as Markdown', async () => {
+    const { c } = seed();
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    mount('/chat/' + c.id, { id: c.id });
+    menuBtn().click();
+    menu().querySelector('[data-act="copy"]').click();
+    await settle();
+    const md = writeText.mock.calls[0][0];
+    expect(md).toContain('# Plan it');
+    expect(md).toContain('**You:**\n\nPlan the launch');
+    expect(md).toMatch(/\*\*Gemini[^*]*:\*\*\n\nStep one/);
+    expect(mocks.Notify.send).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Copied the chat as Markdown' }));
+  });
+
+  it('keeps its keys from the app\'s shortcuts, and closes when the view goes', () => {
+    const { c } = seed();
+    mount('/chat/' + c.id, { id: c.id });
+    const seen = vi.fn();
+    document.addEventListener('keydown', seen);
+    menuBtn().click();
+    key(document.activeElement, 'g');
+    key(document.activeElement, 'ArrowDown');
+    expect(seen).not.toHaveBeenCalled();
+    document.removeEventListener('keydown', seen);
+    NiceChatView.destroy();
+    expect(menu()).toBeNull();
+  });
+
+  it('shows a project name as text in the submenu', () => {
+    const { c } = seed();
+    ChatStore.createProject('<img src=x onerror=alert(1)>');
+    mount('/chat/' + c.id, { id: c.id });
+    menuBtn().click();
+    key(document.activeElement, 'ArrowRight');
+    const sub = document.querySelector('.nc-chat-submenu');
+    expect(sub.querySelector('img')).toBeNull();
+    expect([...sub.querySelectorAll('[role="menuitemradio"] > span')].map(x => x.textContent)).toContain('<img src=x onerror=alert(1)>');
+  });
+
+  it('deletes with D only after confirming', () => {
+    const { c } = seed();
+    mount('/chat/' + c.id, { id: c.id });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    menuBtn().click();
+    key(document.activeElement, 'd');
+    expect(ChatStore.chat(c.id)).not.toBeNull();
+    menuBtn().click();
+    key(document.activeElement, 'd');
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(ChatStore.chat(c.id)).toBeNull();
+    confirm.mockRestore();
+  });
+});
