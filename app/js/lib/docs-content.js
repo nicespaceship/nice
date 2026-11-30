@@ -83,7 +83,7 @@
     {
       id: 'integrations',
       slug: 'integrations',
-      label: 'Integrations',
+      label: 'Connections',
       icon: 'integrations',
       marketingIcon: 'fa-plug',
       description: 'Connect Google Workspace, Microsoft 365, and any custom MCP server to your projects.',
@@ -157,7 +157,7 @@
       <h2>Interface Overview</h2>
       <dl>
         <dt>Sidebar</dt>
-        <dd>Your projects. At the top, the left button opens or closes the sidebar, and NICE opens Home (Code is not available yet). The account card at the bottom opens a menu with Settings, Usage, Get help, Themes, Blueprints, Integrations, and Security.</dd>
+        <dd>Your projects. At the top, the left button opens or closes the sidebar, and NICE opens Home (Code is not available yet). The account card at the bottom opens a menu with Settings, Usage, Get help, Themes, Blueprints, Connections, and Security.</dd>
         <dt>${_say('Dashboard', 'Bridge')}</dt>
         <dd>Your main hub: ${_say('Diagram', 'Schematic')} (active project), Blueprints (catalog and Workshop), Missions, Operations, and ${_say('Activity log', 'Captain\'s Log')}. Finished work waiting for your review is on the Ship page, counted on Home.</dd>
         <dt>Prompt Panel</dt>
@@ -293,8 +293,8 @@
     `; },
 
     get 'integrations'() { return `
-      <h1>Integrations</h1>
-      <p class="docs-lead">Connect external services via MCP (Model Context Protocol) so your agents can read and write the tools you already use. Integrations attach to a project, and every ${_say('team', 'crew')} member inherits the connection through a single OAuth grant.</p>
+      <h1>Connections</h1>
+      <p class="docs-lead">Connect external services via MCP (Model Context Protocol) so your agents can read and write the tools you already use. Connections attach to a project, and every ${_say('team', 'crew')} member inherits the connection through a single OAuth grant.</p>
 
       <h2>Wired integrations</h2>
       <p>19 services are connected and ready to use today. All run through <code>mcp-gateway</code>, which auto-refreshes OAuth tokens before every tool call. Write tools are gated by the project's approval mode: in <em>review</em> mode, side-effect tools (send, create, delete) trigger an inline approval prompt.</p>
@@ -338,7 +338,7 @@
       <p>Five more integrations are pending partner approval: monday.com, Vercel, Asana, Figma, and DocuSign.</p>
 
       <h2>Adding Custom MCPs</h2>
-      <p>Any MCP-compatible server can be connected. Open <strong>Integrations</strong> from the account menu, click <strong>Add Custom MCP</strong>, provide the server URL, select the transport (Streamable HTTP or SSE), and configure authentication.</p>
+      <p>Any MCP-compatible server can be connected. Open <strong>Connections</strong> from the account menu, click <strong>Add Custom MCP</strong>, provide the server URL, select the transport (Streamable HTTP or SSE), and configure authentication.</p>
     `; },
 
     /* The 'models' section has dynamic content in-app: docs.js replaces

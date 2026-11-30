@@ -12,7 +12,8 @@ import AxeBuilder from '@axe-core/playwright';
  *   #/ship       → OutboxView ('Ship') — results waiting for review, approved, rejected; week view
  *   #/blueprints → BlueprintsView on its Blueprints tab
  *   #/bridge     → BlueprintsView ('Dashboard') — Schematic | Blueprints | Missions | Operations | Log
- *   #/security   → SecurityView ('Security') — Security | Integrations | Wallet
+ *   #/connections → ConnectionsView ('Connections') — Connections | Models
+ *   #/security   → SecurityView ('Security')
  *   #/settings   → SettingsView ('Settings')
  *   #/theme-editor → ThemeCreatorView ('Theme Editor')
  *
@@ -21,7 +22,8 @@ import AxeBuilder from '@axe-core/playwright';
  *   #/dock → #/bridge
  *   #/missions → #/bridge?tab=missions
  *   #/log → #/bridge?tab=operations&sub=log
- *   #/integrations, #/vault → #/security?tab=integrations
+ *   #/integrations, #/vault → #/connections (?tab=integrations / ?tab=models)
+ *   #/security?tab=integrations|models|vault → #/connections, ?tab=wallet → #/wallet
  */
 
 /** Wait for NICE app to fully bootstrap (all 40+ scripts loaded + first render) */
@@ -85,12 +87,12 @@ test.describe('Smoke Tests', () => {
     for (const gone of ['#/space', '#/ship']) {
       await expect(sidebar.locator(`a[href="${gone}"]`)).toHaveCount(0);
     }
-    // Themes and Blueprints are rows in the account menu, above Integrations.
+    // Themes and Blueprints are rows in the account menu, above Connections.
     await expect(page.locator('.side-header #btn-hud')).toHaveCount(0);
     await page.locator('#side-more-btn').click();
     const rows = await page.locator('#side-popover .side-popover-item span:first-of-type').allTextContents();
     expect(rows.indexOf('Themes')).toBe(rows.indexOf('Blueprints') - 1);
-    expect(rows.indexOf('Blueprints')).toBe(rows.indexOf('Integrations') - 1);
+    expect(rows.indexOf('Blueprints')).toBe(rows.indexOf('Connections') - 1);
     // Themes closes the menu and opens the theme panel; a swatch switches.
     await page.locator('#side-popover .side-popover-item', { hasText: 'Themes' }).click();
     await expect(page.locator('#side-popover')).toBeHidden();
@@ -297,6 +299,52 @@ test.describe('Accessibility', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════
+// Connections — its own page; Security and Wallet are pages of their own
+// ═══════════════════════════════════════════════════════════════════
+
+test.describe('Connections', () => {
+  test('opens on its Connections tab with Models beside it, and old links land on the right page', async ({ page }) => {
+    await waitForApp(page);
+    await navigateTo(page, '#/connections', 'Connections');
+    await expect(page.locator('[data-conn-tab]')).toHaveText(['Connections', 'Models']);
+    await expect(page.locator('[data-conn-tab="integrations"]')).toHaveAttribute('aria-selected', 'true');
+    await page.locator('[data-conn-tab="models"]').click();
+    await expect(page).toHaveURL(/#\/connections\?tab=models$/);
+    await expect(page.locator('#conn-tab-content')).not.toBeEmpty();
+
+    await navigateTo(page, '#/security', 'Security');
+    await expect(page.locator('.security-tab')).toHaveCount(0);
+    await expect(page.locator('#sec-tab-content')).not.toBeEmpty();
+
+    for (const [from, to] of [
+      ['#/security?tab=models', /#\/connections\?tab=models$/],
+      ['#/security?tab=integrations', /#\/connections\?tab=integrations$/],
+      ['#/security?tab=wallet', /#\/wallet$/],
+      ['#/integrations', /#\/connections\?tab=integrations$/],
+      ['#/vault', /#\/connections\?tab=models$/],
+    ]) {
+      await page.evaluate((h) => { window.location.hash = h; }, from);
+      await expect(page).toHaveURL(to);
+    }
+  });
+
+  test('a sign-in that returns to the old Security address reaches Connections with its query', async ({ page }) => {
+    await waitForApp(page);
+    await page.evaluate(() => { window.location.hash = '#/security?google_connected=true'; });
+    await expect(page.locator('[data-conn-tab]').first()).toBeVisible();
+    // Connections reads the flag, then drops it from the address.
+    await expect(page).toHaveURL(/#\/connections$/);
+  });
+
+  test('the tab bar has no fade over its last tab on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await waitForApp(page);
+    await navigateTo(page, '#/connections', 'Connections');
+    await expect(page.locator('.security-tabs')).toHaveClass(/scroll-end/);
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════
 // Auth Flow — verify unauthenticated behavior
 // ═══════════════════════════════════════════════════════════════════
 
@@ -351,9 +399,10 @@ test.describe('Dashboard', () => {
     await expect(menu.locator('#side-menu-id')).toHaveText('Sign in');
     await expect(menu.locator('#btn-logout')).toBeHidden();
     await expect(menu.locator('.admin-only')).toBeHidden();
-    for (const label of ['Settings', 'Usage', 'Language', 'Get help', 'Integrations', 'Security', 'Get apps and extensions']) {
+    for (const label of ['Settings', 'Usage', 'Language', 'Get help', 'Connections', 'Security']) {
       await expect(menu.locator('.side-popover-item', { hasText: label }).first()).toBeVisible();
     }
+    await expect(menu.locator('.side-popover-item', { hasText: 'Get apps and extensions' })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
     await expect(button).toBeFocused();
@@ -629,7 +678,7 @@ test.describe('Dashboard', () => {
     await expect(gemini).toHaveClass(/\bis-selected\b/);
     await expect(page.locator('.space-card.is-selected')).toHaveCount(1);
     await expect(page.locator('.space-card[data-model="nice-auto"]')).toHaveCount(0);
-    await expect(page.locator('a.space-link[href="#/security?tab=models"]')).toBeVisible();
+    await expect(page.locator('a.space-link[href="#/connections?tab=models"]')).toBeVisible();
     // The cards replace Compare and the model dropdown on Space.
     await expect(page.locator('#nice-ai-compare')).toHaveCount(0);
     await expect(page.locator('#nice-ai-targets')).toHaveText('To Gemini 3.5 Flash-Lite');

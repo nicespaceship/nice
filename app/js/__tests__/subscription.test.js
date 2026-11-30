@@ -107,7 +107,7 @@ describe('Subscription.handleBillingError', () => {
     expect(arg.actionLabel).toBe('Buy tokens');
     expect(typeof arg.undo).toBe('function');
     arg.undo();
-    expect(Router.navigate).toHaveBeenCalledWith('/security?tab=wallet');
+    expect(Router.navigate).toHaveBeenCalledWith('/wallet');
   });
 
   it('passes an explicit error message through as the toast body when provided', () => {

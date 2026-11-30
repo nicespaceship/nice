@@ -26,7 +26,7 @@ const Keyboard = (() => {
     { chord: ['g', 'b'], label: 'Go Blueprints',   action: () => Router.navigate('#/blueprints') },
     { chord: ['g', 'n'], label: 'Go Operations',   action: () => Router.navigate('#/analytics') },
     { chord: ['g', 'c'], label: _goAlerts,         action: () => Router.navigate('#/alerts') },
-    { chord: ['g', 'v'], label: 'Go Models',       action: () => Router.navigate('#/vault') },
+    { chord: ['g', 'v'], label: 'Go Models',       action: () => Router.navigate('#/connections?tab=models') },
     { chord: ['g', 'p'], label: 'Go Profile',      action: () => Router.navigate('#/profile') },
     { chord: ['g', 't'], label: 'Go Settings',     action: () => Router.navigate('#/settings') },
     { chord: ['g', 'r'], label: _goMissions,       action: () => Router.navigate('#/missions') },

@@ -214,7 +214,7 @@ const ChatView = (() => {
         <div class="space-bar-acts">
           ${hasNice ? '<button type="button" class="space-link" data-act="full">Show full chat</button>' : ''}
           ${hasChat ? '<button type="button" class="space-link" data-act="new">New chat</button>' : ''}
-          <a class="space-link" href="#/security?tab=models">Manage models</a>
+          <a class="space-link" href="#/connections?tab=models">Manage models</a>
         </div>
       </div>`;
   }
@@ -228,7 +228,7 @@ const ChatView = (() => {
     const draw = (key, html) => { _drawn.set(key, html); return html; };
     const grid = ctx.cards.length
       ? `<div class="space-grid">${ctx.cards.map(id => draw(id, _cardHTML(id, ctx))).join('')}</div>`
-      : '<p class="space-none">Turn on a model in <a href="#/security?tab=models">Manage models</a> to start.</p>';
+      : '<p class="space-none">Turn on a model in <a href="#/connections?tab=models">Manage models</a> to start.</p>';
     space.innerHTML = `
       ${draw('bar', _barHTML(ctx))}
       ${_reactorShows() ? '<div class="space-reactor" aria-hidden="true"></div>' : ''}

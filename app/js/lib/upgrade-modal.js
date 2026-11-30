@@ -20,7 +20,7 @@ const UpgradeModal = (() => {
     const isPro = typeof Subscription !== 'undefined' && Subscription.isPro && Subscription.isPro();
     if (isPro) {
       // Already Pro — nothing to upsell on the base plan
-      if (typeof Router !== 'undefined') Router.navigate('/security?tab=wallet');
+      if (typeof Router !== 'undefined') Router.navigate('/wallet');
       return;
     }
 

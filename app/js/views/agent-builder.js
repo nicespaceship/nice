@@ -30,7 +30,7 @@ const AgentBuilderView = (() => {
       return `
         <p class="builder-hint" style="margin-top:12px">
           <strong>MCP tools:</strong> none connected yet.
-          <a href="#/security?tab=integrations">Connect an integration</a> to give this agent access to Gmail, Outlook, Calendar, Drive, OneDrive, etc.
+          <a href="#/connections">Connect an integration</a> to give this agent access to Gmail, Outlook, Calendar, Drive, OneDrive, etc.
         </p>
       `;
     }
@@ -458,7 +458,7 @@ const AgentBuilderView = (() => {
                 </select>
                 <p class="builder-hint" id="auto-model-hint" ${(!agent?.llm_engine || agent?.llm_engine === 'nice-auto') ? '' : 'style="display:none"'}>NICE Auto selects the best model based on mission history.</p>
                 <p class="builder-hint" id="own-model-hint" ${_isOwnKey(agent?.llm_engine) ? '' : 'hidden'}>${_ownModelHint()}</p>
-                ${_getAvailableModels().filter(m => m.enabled).length === 0 ? '<p class="builder-hint"><a href="#/security?tab=models">Enable a model</a> to run missions.</p>' : ''}
+                ${_getAvailableModels().filter(m => m.enabled).length === 0 ? '<p class="builder-hint"><a href="#/connections?tab=models">Enable a model</a> to run missions.</p>' : ''}
               </div>
               <div class="auth-field">
                 <label for="b-temp">Temperature</label>

@@ -151,7 +151,7 @@ const MissionComposerView = (() => {
             <div class="mc-gate-step-title">Connect Gmail</div>
             <div class="mc-gate-step-sub">Inbox Captain needs Gmail access to read threads and draft replies.</div>
           </div>
-          <a class="btn btn-sm" href="#/security?tab=integrations">Connect</a>
+          <a class="btn btn-sm" href="#/connections">Connect</a>
         </li>
       `);
     }

@@ -308,7 +308,7 @@ describe('ChatView', () => {
 
   it('links to the AI models settings', () => {
     mount();
-    expect(el.querySelector('a.space-link').getAttribute('href')).toBe('#/security?tab=models');
+    expect(el.querySelector('a.space-link').getAttribute('href')).toBe('#/connections?tab=models');
   });
 
   it('offers a new chat once there is one', () => {

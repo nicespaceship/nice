@@ -1874,7 +1874,7 @@ The user's code runs in a browser preview. Generate production-quality code.`;
       if (typeof Notify !== 'undefined') {
         Notify.send({
           title: `No ${humanSingular}-capable model available`,
-          message: 'Enable Gemini 3.5 Flash-Lite in Security → Integrations to attach this file type.',
+          message: 'Turn on Gemini 3.5 Flash-Lite in Models, the tab next to Connections, to attach this file type.',
           type: 'warning',
         });
       }
@@ -3271,7 +3271,7 @@ The user's code runs in a browser preview. Generate production-quality code.`;
             document.getElementById('monitor-stream')?.remove();
             _messages.push({
               role: 'assistant',
-              text: '⚠️ **No response from AI service.** Sign in and enable a model in Security → Integrations to get started.',
+              text: '⚠️ **No response from AI service.** Sign in and turn on a model in Models, the tab next to Connections, to get started.',
               agent: 'NICE', ts: Date.now(), error: true,
             });
             _saveMessages();

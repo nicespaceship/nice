@@ -335,7 +335,7 @@ const VaultView = (() => {
     el.querySelectorAll('[data-unlock-stack]').forEach(btn => {
       btn.addEventListener('click', () => {
         if (typeof UpgradeModal !== 'undefined') UpgradeModal.open();
-        else if (typeof Router !== 'undefined') Router.navigate('/security?tab=wallet');
+        else if (typeof Router !== 'undefined') Router.navigate('/wallet');
       });
     });
 
@@ -377,7 +377,7 @@ const VaultView = (() => {
     el.querySelectorAll('[data-buy-pool]').forEach(btn => {
       btn.addEventListener('click', () => {
         if (typeof Router !== 'undefined') {
-          Router.navigate('/security?tab=wallet&pool=' + btn.dataset.buyPool);
+          Router.navigate('/wallet');
         }
       });
     });

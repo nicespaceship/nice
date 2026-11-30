@@ -1,11 +1,11 @@
 /* ═══════════════════════════════════════════════════════════════════
    NICE — Integrations View
    Combined API keys + MCP server connections management.
-   Rendered as a tab inside Security, or standalone via #/integrations.
+   The Connections tab of ConnectionsView (#/connections).
 ═══════════════════════════════════════════════════════════════════ */
 
 const IntegrationsView = (() => {
-  const title = 'Integrations';
+  const title = 'Connections';
   const _esc = Utils.esc;
 
   /* ── MCP Server Catalog ───────────────────────────────────────── */
@@ -101,7 +101,7 @@ const IntegrationsView = (() => {
 
     _oauthHandled = true;
     // Clean URL first so a re-render won't see the param a second time.
-    const cleanHash = hashParts[0] || '#/security';
+    const cleanHash = hashParts[0] || '#/connections';
     history.replaceState(null, '', cleanHash);
     // The callback just inserted the row server-side: fetch again, and the
     // State subscription redraws the cards when it lands. With nothing
@@ -728,7 +728,7 @@ const IntegrationsView = (() => {
           // browser started the flow, so it must be stored.
           credentials: 'include',
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-          body: JSON.stringify({ redirect_url: window.location.origin + '/app/#/security' }),
+          body: JSON.stringify({ redirect_url: window.location.origin + '/app/#/connections' }),
         });
         const body = res.ok ? await res.json() : null;
         if (typeof body?.url === 'string' && body.url.startsWith('https://')) consentUrl = body.url;
