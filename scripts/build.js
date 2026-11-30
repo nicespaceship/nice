@@ -47,6 +47,7 @@ const SCRIPTS = [
   'app/js/views/vault.js',
   'app/js/views/integrations.js',
   'app/js/views/security.js',
+  'app/js/views/connections.js',
   'app/js/views/settings.js',
   'app/js/views/wallet.js',
   'app/js/views/audit-log.js',

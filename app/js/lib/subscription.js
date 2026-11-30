@@ -327,7 +327,7 @@ const Subscription = (() => {
     Notify.send({
       title, message, type: 'budget_alert', persistent: true,
       actionLabel: action,
-      undo: () => { if (typeof Router !== 'undefined') Router.navigate('/security?tab=wallet'); },
+      undo: () => { if (typeof Router !== 'undefined') Router.navigate('/wallet'); },
     });
     return true;
   }

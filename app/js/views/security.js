@@ -1,13 +1,12 @@
 /* ═══════════════════════════════════════════════════════════════════
    NICE — Security View
    AI & Agent security management — permissions, threats, compliance.
-   Security overview + Integrations (MCP connections + AI models).
+   Security overview. Connections and Models are ConnectionsView; Wallet is WalletView.
 ═══════════════════════════════════════════════════════════════════ */
 
 const SecurityView = (() => {
   const title = 'Security';
 
-  let _activeTab = 'overview';
   const LS_KEY = Utils.KEYS.securityChecklist;
 
   /* ── Demo threat events ─────────────────────────────────────── */
@@ -126,84 +125,28 @@ const SecurityView = (() => {
 
   /* ── Render ─────────────────────────────────────────────────── */
   function render(el, params) {
-
-    // Support ?tab= from redirect or direct nav
-    const hashParts = (window.location.hash || '').split('?');
-    const urlParams = new URLSearchParams(hashParts[1] || '');
-    const tabParam = urlParams.get('tab');
-    if (tabParam && ['overview','integrations','models','wallet'].includes(tabParam)) _activeTab = tabParam;
-    if (tabParam === 'vault') _activeTab = 'models'; // Vault removed, redirect to Models
+    // Connections and Models moved to their own page, and Wallet was
+    // always one (Ben, 2026-11-30): old ?tab= links land there.
+    const query = (window.location.hash || '').split('?')[1] || '';
+    const q = new URLSearchParams(query);
+    const tabParam = q.get('tab');
+    // A sign-in that started before Connections had its own page comes
+    // back here with ?<provider>_connected=true: hand it over, query and all.
+    if ([...q.keys()].some(k => k.endsWith('_connected'))) {
+      location.replace('#/connections?' + query);
+      return;
+    }
+    if (tabParam === 'integrations' || tabParam === 'models' || tabParam === 'vault') {
+      location.replace('#/connections?tab=' + (tabParam === 'integrations' ? 'integrations' : 'models'));
+      return;
+    }
+    if (tabParam === 'wallet') { location.replace('#/wallet'); return; }
 
     el.innerHTML = `
       <div class="security-wrap">
-        <!-- Tabs -->
-        <div class="security-tabs">
-          <button class="security-tab ${_activeTab === 'overview' ? 'security-tab--active' : ''}" data-sec-tab="overview">
-            <svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-lock"/></svg>
-            Security
-          </button>
-          <button class="security-tab ${_activeTab === 'integrations' ? 'security-tab--active' : ''}" data-sec-tab="integrations">
-            <svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-integrations"/></svg>
-            Connections
-          </button>
-          <button class="security-tab ${_activeTab === 'models' ? 'security-tab--active' : ''}" data-sec-tab="models">
-            <svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-stations"/></svg>
-            Models
-          </button>
-          <button class="security-tab ${_activeTab === 'wallet' ? 'security-tab--active' : ''}" data-sec-tab="wallet">
-            <svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-wallet"/></svg>
-            Wallet
-          </button>
-        </div>
-
-        <!-- Tab Content -->
         <div class="security-tab-content" id="sec-tab-content"></div>
       </div>`;
-
-    // Scroll-end detection for tab fade hint
-    const secTabBar = el.querySelector('.security-tabs');
-    if (secTabBar) {
-      const _checkScroll = () => {
-        const atEnd = secTabBar.scrollLeft + secTabBar.clientWidth >= secTabBar.scrollWidth - 4;
-        secTabBar.classList.toggle('scroll-end', atEnd);
-      };
-      secTabBar.addEventListener('scroll', _checkScroll, { passive: true });
-      _checkScroll();
-    }
-
-    // Bind tab switching
-    el.querySelectorAll('.security-tab').forEach(btn => {
-      btn.addEventListener('click', () => {
-        _activeTab = btn.dataset.secTab;
-        el.querySelectorAll('.security-tab').forEach(t => t.classList.remove('security-tab--active'));
-        btn.classList.add('security-tab--active');
-        history.replaceState(null, '', '#/security?tab=' + _activeTab);
-        _renderTabContent(el);
-      });
-    });
-
-    _renderTabContent(el);
-  }
-
-  function _renderTabContent(el) {
-    const container = el.querySelector('#sec-tab-content');
-    if (!container) return;
-    switch (_activeTab) {
-      case 'integrations':
-        if (typeof IntegrationsView !== 'undefined') IntegrationsView.render(container);
-        else container.innerHTML = '<p class="text-muted">Connections could not load.</p>';
-        break;
-      case 'models':
-        if (typeof VaultView !== 'undefined') VaultView.render(container);
-        else container.innerHTML = '<p class="text-muted">Models module not loaded.</p>';
-        break;
-      case 'wallet':
-        if (typeof WalletView !== 'undefined') WalletView.render(container);
-        else container.innerHTML = '<p class="text-muted">Wallet module not loaded.</p>';
-        break;
-      default:
-        _renderOverviewTab(container);
-    }
+    _renderOverviewTab(el.querySelector('#sec-tab-content'));
   }
 
   function _renderOverviewTab(container) {

@@ -49,7 +49,7 @@ globalThis.SB = {
 globalThis.Router = { navigate: vi.fn(), path: () => '/security', on: () => {}, init: () => {}, replace: () => {} };
 globalThis.Notify = { send: vi.fn(), init: () => {} };
 
-const START_PAGE = 'https://nicespaceship.ai/app/#/security';
+const START_PAGE = 'https://nicespaceship.ai/app/#/connections';
 const loc = { origin: 'https://nicespaceship.ai', href: START_PAGE };
 Object.defineProperty(window, 'location', { value: loc, configurable: true, writable: true });
 
@@ -88,7 +88,7 @@ describe('IntegrationsView._initiateOAuthGeneric', () => {
     expect(init.method).toBe('POST');
     expect(init.credentials).toBe('include');
     expect(init.headers.Authorization).toBe('Bearer jwt-abc');
-    expect(JSON.parse(init.body)).toEqual({ redirect_url: 'https://nicespaceship.ai/app/#/security' });
+    expect(JSON.parse(init.body)).toEqual({ redirect_url: 'https://nicespaceship.ai/app/#/connections' });
     expect(url).not.toContain('user_id');
     expect(init.body).not.toContain('user-1');
     expect(loc.href).toBe(CONSENT);

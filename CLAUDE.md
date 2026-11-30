@@ -447,7 +447,7 @@ Modules are loaded via `<script>` tags in `app/index.html` in dependency order.
 | `ChatStore` | `chat-store.js` | SSOT for the NICE chat app's projects, chats (in a project or loose) and messages, one record per account on this device (`Utils.KEYS.chats(userId)`, guests their own). A chat takes its first prompt as its title; deleting a project takes its chats; a reply a closed page left pending reads as stopped on the next load. Fires `ChatStore.EVENT` on every change, also for a change from another tab |
 | `SpaceCards` | `space-cards.js` | SSOT for Space's model cards: which models get a card (`available`: switched on ∩ the plan can run, never NICE Auto), the selection the prompt goes to (`selected`/`toggle`, persisted in `Utils.KEYS.spaceCards`, defaults to the free model), live per-card state, approvals a card is waiting on (`requestApproval` / `answer`), each card's thread inside the flat conversation (`threads`, `historyFor`; `tagLegacy` puts pre-card conversations on the card of the model that answered, or the default card), and NICE's own replies that sit on no card (`offCard`) |
 
-### View Modules (`app/js/views/`) — 29 views
+### View Modules (`app/js/views/`) — 30 views
 Main nav (Ben, 2026-11-28: NICE starts over as a plain chat app, apart from blueprints): the sidebar header has the open / close toggle on the left and a **NICE / Code** switch on the right (Blueprints came off it 2026-11-28 while it is reworked; the account menu still opens it); a page belongs to the mode it was opened in, and pages of no mode (Settings, Profile, Wallet…) keep the last one. **NICE** (`#/`) lists its **Projects**, each with its chats under it, then the loose **Chats**, each heading with a round + (a new project opens its page with its name ready to type in place); every row's dot button opens its menu (a project: New chat, Rename, Delete; a chat: Rename, Delete). **Code** lists Code's recent folders (each with Show in Finder and Remove from list). **Blueprints** (`#/blueprints/home`, the old Home) lists the user's spaceships, "projects" in the default look (each row: Diagram, details, Remove), as the sidebar did before. The look follows the April 2026 one Ben picked (commit 720af8cc): a near-black page with a faint dot grid in NICE, hairline borders, a centred greeting over an outlined spaced-caps button, and the prompt in one rounded box with its controls on a row under the text. Phones keep the NICE mark on their top bar; the phone tab bar holds Team and Blueprints. **Blueprints** (`#/blueprints`) is also a row in the account menu above Connections, with **Themes** (opens the theme panel) above it. Space (`#/space`), Ship (`#/ship`) and the saved-chats list are out of the menu, reached from the Blueprints Home ("Ask anything", "Review") and the command palette. Direction (Ben, 2026-10-30): the default look becomes a plain application, with sci-fi and spaceship imagery and wording kept to the optional themes (The Matrix, HAL-9000, and so on). Next for the NICE chat (Ben, 2026-11-28): several models in one chat (chips in the prompt bar, @mention), then modes (Solo, Compare, Roundtable, Conductor), then project-wide instructions and files.
 
 | View | File | Route(s) | Title |
@@ -470,10 +470,11 @@ Main nav (Ben, 2026-11-28: NICE starts over as a plain chat app, apart from blue
 | `AnalyticsView` | `analytics.js` | (embedded in BlueprintsView) | Operations |
 | `AuditLogView` | `audit-log.js` | (embedded in BlueprintsView; serves Bridge "Log" tab) | Activity log (Captain's Log in sci-fi themes) |
 | `ShipLogView` | `ship-log-view.js` | (embedded in SchematicView) | Ship's Log |
-| `SecurityView` | `security.js` | `#/security` | Security |
-| `IntegrationsView` | `integrations.js` | (tab in SecurityView; `#/integrations`, `#/connections`) | Connections (the account menu's Connections; "Get apps and extensions" folded into it, 2026-11-30) |
-| `VaultView` | `vault.js` | (section in IntegrationsView) | AI Models |
-| `WalletView` | `wallet.js` | (tab in SecurityView) | Wallet |
+| `SecurityView` | `security.js` | `#/security` | Security (the overview alone; old `?tab=integrations\|models\|vault` links and OAuth returns forward to Connections, `?tab=wallet` to `#/wallet`) |
+| `ConnectionsView` | `connections.js` | `#/connections` (`?tab=integrations\|models`; `#/integrations`, `#/vault` forward) | Connections (the account menu's Connections, its own page since 2026-11-30; "Get apps and extensions" folded into it). Tabs: Connections and Models |
+| `IntegrationsView` | `integrations.js` | (Connections tab of ConnectionsView; OAuth returns to `#/connections`) | Connections |
+| `VaultView` | `vault.js` | (Models tab of ConnectionsView) | AI Models |
+| `WalletView` | `wallet.js` | `#/wallet` (the account menu's Usage) | Wallet |
 | `SettingsView` | `settings.js` | `#/settings` | Settings |
 | `ProfileView` | `profile.js` | `#/profile` | Profile |
 | `CostView` | `cost.js` | (embedded) | Cost Tracker |
@@ -482,13 +483,13 @@ Main nav (Ben, 2026-11-28: NICE starts over as a plain chat app, apart from blue
 | `ModerationView` | `moderation.js` | `#/moderation` | Moderation — admin-only queue for `pending_review` community submissions; gated server-side via `admin_*` RPCs and client-side by `State.user.is_admin` |
 | `PromptPanel` | `prompt-panel.js` | (global overlay) | Prompt Panel — multimodal attachments (images/PDFs/audio/video/text) via `+` button or drag-and-drop, up to 4 files/message, soft-fallback to Gemini Flash if current model lacks the needed capability |
 
-### Security Page Tabs
+### Connections Page Tabs (`#/connections`; Security and Wallet are pages of their own)
 | Tab | Content |
 |-----|---------|
-| Security | Threats, compliance checklist, access policies |
 | Connections | MCP connections (Google, Slack, etc.) |
 | Models | AI model selector |
-| Wallet | Token balance, buy tokens (Stripe), transaction history |
+
+Security (`#/security`): threats, compliance checklist, access policies. Wallet (`#/wallet`): token balance, buy tokens (Stripe), transaction history.
 
 ### AI Model System
 Models defined in `VaultView.MODEL_CATALOG`. Users toggle models on/off. State key: `enabled_models`.
