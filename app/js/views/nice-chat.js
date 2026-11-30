@@ -1109,7 +1109,7 @@ const NiceChatView = (() => {
       _closeChatMenu(false);
     };
     document.addEventListener('mousedown', _menuOutside, true);
-    document.addEventListener('touchstart', _menuOutside, true);
+    document.addEventListener('touchstart', _menuOutside, { capture: true, passive: true });
     window.addEventListener('resize', _menuGone);
     menu.querySelector('[role="menuitem"]')?.focus();
   }
@@ -1167,7 +1167,7 @@ const NiceChatView = (() => {
     _menu.remove();
     _menu = null;
     document.removeEventListener('mousedown', _menuOutside, true);
-    document.removeEventListener('touchstart', _menuOutside, true);
+    document.removeEventListener('touchstart', _menuOutside, { capture: true });
     window.removeEventListener('resize', _menuGone);
     _menuOutside = null;
     const btn = _menuBtn;

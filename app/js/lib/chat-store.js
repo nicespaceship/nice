@@ -181,6 +181,9 @@ const ChatStore = (() => {
       .map(m => {
         const copy = JSON.parse(JSON.stringify(m));
         copy.id = _id();
+        // Its own time, so the page-text budget trims the fork before the
+        // chat it came from.
+        copy.created_at = now;
         return copy;
       });
     _trimPages(data);
