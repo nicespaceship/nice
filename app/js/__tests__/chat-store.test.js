@@ -206,7 +206,7 @@ describe('ChatStore moving and forking a chat', () => {
     expect(ChatStore.moveChat('missing', p.id)).toBe(null);
   });
 
-  it('forks a chat: same project, model and search, the finished messages, page text left out', () => {
+  it('forks a chat: same project, model and search, the finished messages and their pages', () => {
     const p = ChatStore.createProject('Launch');
     const c = ChatStore.createChat({ projectId: p.id, model: 'gpt-5-mini' });
     ChatStore.setChatBrowse(c.id, true);
@@ -219,7 +219,7 @@ describe('ChatStore moving and forking a chat', () => {
     expect(f).toMatchObject({ project_id: p.id, model: 'gpt-5-mini', title: 'Plan the launch (fork)', browse: true });
     const msgs = ChatStore.messages(f.id);
     expect(msgs.map(m => [m.role, m.text])).toEqual([['user', 'Plan the launch'], ['assistant', 'Here is a plan']]);
-    expect(msgs[0].pages).toEqual([{ url: 'https://a.test/', title: 'A' }]);
+    expect(msgs[0].pages).toEqual([{ url: 'https://a.test/', title: 'A', text: 'long page text' }]);
     expect(new Set([...msgs, ...ChatStore.messages(c.id)].map(m => m.id)).size).toBe(5);
     expect(ChatStore.messages(c.id)[0].pages[0].text).toBe('long page text');
     expect(ChatStore.forkChat('missing')).toBe(null);

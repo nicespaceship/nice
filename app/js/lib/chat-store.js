@@ -165,9 +165,9 @@ const ChatStore = (() => {
   }
 
   // A new chat with this one's conversation so far, to take another way.
-  // A reply still being written stays behind, and linked pages keep their
-  // address and title but not their text, so a fork doesn't double what
-  // the account stores.
+  // A reply still being written stays behind. Linked pages come along with
+  // their text, so the fork's model has what the thread was built on; the
+  // account's page-text budget (_trimPages) still holds.
   function forkChat(id) {
     const data = _read();
     const c = data.chats.find(x => x.id === id);
@@ -181,9 +181,9 @@ const ChatStore = (() => {
       .map(m => {
         const copy = JSON.parse(JSON.stringify(m));
         copy.id = _id();
-        if (copy.pages) copy.pages = copy.pages.map(p => ({ url: p.url, ...(p.from ? { from: p.from } : {}), ...(p.title ? { title: p.title } : {}), ...(p.error ? { error: p.error } : {}) }));
         return copy;
       });
+    _trimPages(data);
     _write(data, { type: 'chat', id: f.id });
     return f;
   }

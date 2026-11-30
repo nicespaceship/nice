@@ -870,6 +870,31 @@ describe('NiceChatView chat header and menu', () => {
     expect(mocks.Notify.send).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Copied the chat as Markdown' }));
   });
 
+  it('keeps its keys from the app\'s shortcuts, and closes when the view goes', () => {
+    const { c } = seed();
+    mount('/chat/' + c.id, { id: c.id });
+    const seen = vi.fn();
+    document.addEventListener('keydown', seen);
+    menuBtn().click();
+    key(document.activeElement, 'g');
+    key(document.activeElement, 'ArrowDown');
+    expect(seen).not.toHaveBeenCalled();
+    document.removeEventListener('keydown', seen);
+    NiceChatView.destroy();
+    expect(menu()).toBeNull();
+  });
+
+  it('shows a project name as text in the submenu', () => {
+    const { c } = seed();
+    ChatStore.createProject('<img src=x onerror=alert(1)>');
+    mount('/chat/' + c.id, { id: c.id });
+    menuBtn().click();
+    key(document.activeElement, 'ArrowRight');
+    const sub = document.querySelector('.nc-chat-submenu');
+    expect(sub.querySelector('img')).toBeNull();
+    expect([...sub.querySelectorAll('[role="menuitemradio"] > span')].map(x => x.textContent)).toContain('<img src=x onerror=alert(1)>');
+  });
+
   it('deletes with D only after confirming', () => {
     const { c } = seed();
     mount('/chat/' + c.id, { id: c.id });

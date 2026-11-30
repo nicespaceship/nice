@@ -1097,6 +1097,8 @@ const NiceChatView = (() => {
     _placeMenu(menu, btn.getBoundingClientRect(), 'below');
     menu.addEventListener('click', _onMenuClick);
     menu.addEventListener('keydown', _onMenuKey);
+    // A press on the padding or a divider keeps focus in the menu.
+    menu.addEventListener('mousedown', (e) => { if (!e.target.closest('[role^="menuitem"]')) e.preventDefault(); });
     menu.addEventListener('mouseover', (e) => {
       const item = e.target.closest('[role="menuitem"]');
       if (!item || !_menu || item.closest('.nc-chat-submenu')) return;
@@ -1107,8 +1109,13 @@ const NiceChatView = (() => {
       _closeChatMenu(false);
     };
     document.addEventListener('mousedown', _menuOutside, true);
+    document.addEventListener('touchstart', _menuOutside, true);
+    window.addEventListener('resize', _menuGone);
     menu.querySelector('[role="menuitem"]')?.focus();
   }
+
+  // A resize or a turned phone leaves the menu at the old place.
+  const _menuGone = () => _closeChatMenu(false);
 
   function _placeMenu(menu, r, where) {
     const w = menu.offsetWidth, h = menu.offsetHeight;
@@ -1160,6 +1167,8 @@ const NiceChatView = (() => {
     _menu.remove();
     _menu = null;
     document.removeEventListener('mousedown', _menuOutside, true);
+    document.removeEventListener('touchstart', _menuOutside, true);
+    window.removeEventListener('resize', _menuGone);
     _menuOutside = null;
     const btn = _menuBtn;
     _menuBtn = null;
@@ -1174,6 +1183,8 @@ const NiceChatView = (() => {
   }
 
   function _onMenuKey(e) {
+    // The menu's keys are its own: none reach the app's shortcuts (Keyboard).
+    e.stopPropagation();
     const inSub = !!e.target.closest('.nc-chat-submenu');
     const scope = inSub ? _menu.querySelector('.nc-chat-submenu') : _menu;
     const items = [...scope.querySelectorAll(':scope > [role^="menuitem"]')];
@@ -1183,7 +1194,7 @@ const NiceChatView = (() => {
       e.preventDefault(); e.stopPropagation();
       if (inSub) { _closeMoveMenu(); _menu.querySelector('[data-act="move"]')?.focus(); } else _closeChatMenu(true);
     } else if (key === 'ArrowDown') { e.preventDefault(); items[(at + 1) % items.length]?.focus(); }
-    else if (key === 'ArrowUp') { e.preventDefault(); items[(at - 1 + items.length) % items.length]?.focus(); }
+    else if (key === 'ArrowUp') { e.preventDefault(); items[at < 0 ? items.length - 1 : (at - 1 + items.length) % items.length]?.focus(); }
     else if (key === 'Home') { e.preventDefault(); items[0]?.focus(); }
     else if (key === 'End') { e.preventDefault(); items[items.length - 1]?.focus(); }
     else if (key === 'ArrowRight' && !inSub && document.activeElement?.dataset.act === 'move') { e.preventDefault(); _openMoveMenu(document.activeElement, true); }
@@ -1204,7 +1215,7 @@ const NiceChatView = (() => {
     else if (act === 'fork') {
       const f = ChatStore.forkChat(id);
       if (f) Router.navigate('#/chat/' + encodeURIComponent(f.id));
-    } else if (act === 'move-to') ChatStore.moveChat(id, projectId || null);
+    } else if (act === 'move-to') { ChatStore.moveChat(id, projectId || null); _el?.querySelector('[data-act="chat-menu"]')?.focus(); }
     else if (act === 'copy') _copyMarkdown(chat);
     else if (act === 'delete' && window.confirm(`Delete the chat "${chat.title || 'New chat'}"? This can't be undone.`)) ChatStore.deleteChat(id);
     else if (act === 'delete') _el?.querySelector('[data-act="chat-menu"]')?.focus();
@@ -1227,7 +1238,9 @@ const NiceChatView = (() => {
     const finish = (save) => {
       if (done) return;
       done = true;
-      if (save) ChatStore.renameChat(chat.id, input.value);
+      // A repaint that took the box away (another tab, a project rename)
+      // takes the unconfirmed name with it.
+      if (save && input.isConnected) ChatStore.renameChat(chat.id, input.value);
       const now = ChatStore.chat(chat.id);
       const h1 = document.createElement('h1');
       h1.className = 'nc-title';
@@ -1251,7 +1264,7 @@ const NiceChatView = (() => {
       const who = m.role === 'user' ? 'You' : _label(m.model || _chatModel(chat));
       const files = (m.files || []).map(f => f.name).join(', ');
       const body = m.status === 'stopped' ? '_Stopped._' : String(m.text || '').trim();
-      const sources = (m.sources || []).map(c => `- [${(c.title || c.url).replace(/[[\]]/g, '')}](${c.url})`).join('\n');
+      const sources = (m.sources || []).map(c => `- [${(c.title || c.url).replace(/[[\]]/g, '')}](<${c.url.replace(/[<>]/g, encodeURIComponent)}>)`).join('\n');
       out.push(`**${who}:**${files ? ` _(${files})_` : ''}\n\n${body}${sources ? `\n\nSources:\n${sources}` : ''}`);
     }
     return out.join('\n\n');
