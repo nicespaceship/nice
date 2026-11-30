@@ -72,10 +72,10 @@ const ChatBrowse = (() => {
     return (u.pathname === '/' && !u.search) && scope.hosts.has(u.host);
   }
 
-  async function read(raw, scope = _shared) {
+  async function read(raw, scope = _shared, opts = {}) {
     const url = _norm(_url(raw));
     if (!_mayRead(scope, url)) throw new Error('Only an address from the user\'s messages can be read.');
-    const p = await _server()(url);
+    const p = await (opts && opts.fresh ? _server()(url, { noCache: true }) : _server()(url));
     const page = { url: p.url || url, title: p.title || '', text: String(p.text || ''), frameable: p.frameable === true };
     scope.allow([page.url, ...(p.links || [])], page.url);
     _last = page;

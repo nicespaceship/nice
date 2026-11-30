@@ -40,6 +40,14 @@ describe('ChatBrowse.read', () => {
     expect(ChatBrowse.page('https://ok.test/').frameable).toBe(true);
   });
 
+  it('reads past the cache only when asked to read fresh', async () => {
+    ChatBrowse.allow(['https://example.com/a']);
+    await ChatBrowse.read('https://example.com/a');
+    expect(fetchPage).toHaveBeenLastCalledWith('https://example.com/a');
+    await ChatBrowse.read('https://example.com/a', undefined, { fresh: true });
+    expect(fetchPage).toHaveBeenLastCalledWith('https://example.com/a', { noCache: true });
+  });
+
   it('refuses an address nobody gave it, so it can\'t carry the chat off', async () => {
     ChatBrowse.allow(['https://example.com/a']);
     await expect(ChatBrowse.read('https://evil.test/?d=secret')).rejects.toThrow('an address from the user');
