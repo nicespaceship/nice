@@ -808,9 +808,9 @@ describe('NiceChatView web search', () => {
     await go('localhost:3000');
     expect(ChatBrowse.read).toHaveBeenLastCalledWith('http://localhost:3000/', lastSession);
     const calls = ChatBrowse.read.mock.calls.length;
-    for (const bad of ['javascript:x', 'https://me:pw@bank.test/', 'not an address', 'data:text/html,hi']) {
+    for (const [bad, why] of [['javascript:x', 'Only http'], ['https://me:pw@bank.test/', 'user name'], ['me:pw@bank.test', 'user name'], ['not an address', 'web address'], ['data:text/html,hi', 'Only http']]) {
       await go(bad);
-      expect(el.querySelector('.nc-side-notice')).not.toBeNull();
+      expect(el.querySelector('.nc-side-notice').textContent).toContain(why);
     }
     expect(ChatBrowse.read.mock.calls.length).toBe(calls);
     expect(el.querySelector('.nc-side-tab span').textContent).toBe('T http://localhost:3000/');
@@ -844,7 +844,11 @@ describe('NiceChatView web search', () => {
     const after = el.querySelector('#nc-side-url');
     expect(after.value).toBe('two.te');
     expect(document.activeElement).toBe(after);
-    after.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    // A change from another tab redraws the view, and keeps it too.
+    ChatStore._reset && document.dispatchEvent(new CustomEvent(ChatStore.EVENT, { detail: { type: 'external' } }));
+    await settle();
+    expect(el.querySelector('#nc-side-url').value).toBe('two.te');
+    el.querySelector('#nc-side-url').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     expect(el.querySelector('#nc-side-url').value).toBe('https://one.test/');
   });
 

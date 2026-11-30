@@ -561,9 +561,7 @@ const NiceChatView = (() => {
     } else if (change.type === 'message') {
       return;
     }
-    const focused = document.activeElement && document.activeElement.id === 'nc-input';
-    _paint();
-    if (focused) _el.querySelector('#nc-input')?.focus({ preventScroll: true });
+    _repaintKeepingFocus();
   }
 
   function _paintThread() {
@@ -874,6 +872,8 @@ const NiceChatView = (() => {
     let text = String(raw == null ? '' : raw).trim();
     const no = { error: 'Type a web address, like example.com.' };
     if (!text || /\s/.test(text)) return no;
+    const creds = { error: "Addresses with a user name or password don't open here." };
+    if (/^(?:[a-z][a-z0-9+.-]*:\/\/)?[^/?#]*@/i.test(text)) return creds;
     if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) {
       if (/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(text) && !LOCAL_HOST.test(text.split(/[/?#]/)[0])) return { error: 'Only http and https addresses open here.' };
       const host = text.split(/[/?#]/)[0];
@@ -884,7 +884,8 @@ const NiceChatView = (() => {
     let u;
     try { u = new URL(text); } catch { return no; }
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return { error: 'Only http and https addresses open here.' };
-    if (u.username || u.password || !u.hostname) return { error: "Addresses with a user name or password don't open here." };
+    if (u.username || u.password) return creds;
+    if (!u.hostname) return no;
     return { url: u.href };
   }
 
