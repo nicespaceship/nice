@@ -258,7 +258,10 @@ function pageScroll(args) {
 function pagePick(args) {
   const W = window, D = document;
   if (W.__nicePick) W.__nicePick.cancel();
-  const INK = '#e5484d', BLUE = '#2563eb';
+  const BLUE = '#2563eb';
+  const COLORS = [['Red', '#e5484d'], ['Orange', '#f2802f'], ['Yellow', '#f5c518'], ['Green', '#4caf50'], ['Blue', '#3b82f6'], ['Black', '#1f1f1f'], ['White', '#ffffff']];
+  const LIGHT = ['#ffffff', '#f5c518'];   // inks that need a dark backing behind text
+  const WIDTHS = [['Thin', 2], ['Medium', 4], ['Thick', 8]];
   const htmlMax = args.htmlMax || 6000, textMax = args.textMax || 600;
   return new Promise((resolve) => {
     const host = D.createElement('div');
@@ -273,7 +276,7 @@ function pagePick(args) {
     if (g) { g.scale(dpr, dpr); g.lineCap = 'round'; g.lineJoin = 'round'; }
     const box = make('div', { position: 'fixed', display: 'none', border: '2px solid ' + BLUE, background: 'rgba(37,99,235,0.08)', 'border-radius': '2px', 'pointer-events': 'none', 'box-sizing': 'border-box' });
     const label = make('div', { position: 'fixed', display: 'none', 'pointer-events': 'none', background: BLUE, color: '#fff', font: '600 11px/1.4 -apple-system, system-ui, sans-serif', padding: '2px 6px', 'border-radius': '4px', 'white-space': 'nowrap' });
-    const bar = make('div', { position: 'fixed', left: '50%', bottom: '24px', transform: 'translateX(-50%)', display: 'flex', gap: '4px', padding: '6px', background: '#fff', 'border-radius': '14px', border: '1px solid rgba(0,0,0,0.12)', 'box-shadow': '0 6px 24px rgba(0,0,0,0.18)', 'pointer-events': 'auto', font: '13px -apple-system, system-ui, sans-serif' });
+    const bar = make('div', { position: 'fixed', left: '50%', bottom: '24px', transform: 'translateX(-50%)', display: 'flex', gap: '4px', padding: '6px', background: '#fff', 'border-radius': '14px', border: '1px solid rgba(0,0,0,0.12)', 'box-shadow': '0 6px 24px rgba(0,0,0,0.18)', 'pointer-events': 'auto', font: '13px -apple-system, system-ui, sans-serif', 'align-items': 'center', 'max-width': 'calc(100vw - 16px)', 'box-sizing': 'border-box', 'z-index': '2' });
     const ICONS = {
       select: ['M5 3l14 7-6 2-2 6z'],
       pen: ['M16 3l5 5L8 21H3v-5z', 'M13 6l5 5'],
@@ -282,19 +285,109 @@ function pagePick(args) {
       send: ['M5 12l5 5L20 7'],
       close: ['M6 6l12 12', 'M18 6L6 18'],
     };
-    const NAMES = { select: 'Select an element', pen: 'Draw', rect: 'Rectangle', text: 'Text', send: 'Send the marks', close: 'Close' };
-    const buttons = {};
-    for (const k of ['select', 'pen', 'rect', 'text', 'send', 'close']) {
-      const b = make('button', { display: k === 'send' ? 'none' : 'flex', 'align-items': 'center', 'justify-content': 'center', width: '36px', height: '36px', padding: '0', border: '0', 'border-radius': '10px', background: 'transparent', color: '#111', cursor: 'pointer' });
-      b.type = 'button'; b.title = NAMES[k]; b.setAttribute('aria-label', NAMES[k]);
+    const NAMES = { select: 'Select an element', pen: 'Draw', rect: 'Rectangle', text: 'Text', color: 'Color', width: 'Line width', send: 'Add to chat', close: 'Close' };
+    let ink = COLORS[0][1], lineW = WIDTHS[1][1];
+    const svgOf = (paths, filled) => {
       const svg = D.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('width', '20'); svg.setAttribute('height', '20');
-      svg.setAttribute('fill', k === 'select' ? 'currentColor' : 'none'); svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('fill', filled ? 'currentColor' : 'none'); svg.setAttribute('stroke', 'currentColor');
       svg.setAttribute('stroke-width', '1.75'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
-      for (const d of ICONS[k]) { const path = D.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', d); svg.appendChild(path); }
-      b.appendChild(svg);
+      for (const d of paths) { const path = D.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', d); svg.appendChild(path); }
+      return svg;
+    };
+    const swatch = (color, size) => make('span', { display: 'inline-block', width: size + 'px', height: size + 'px', 'border-radius': '50%', background: color, 'box-sizing': 'border-box', border: color === '#ffffff' ? '1.5px solid #888' : '0', 'flex-shrink': '0' });
+    const stroke = (w) => make('span', { display: 'inline-block', width: '20px', height: w + 'px', 'border-radius': w + 'px', background: '#111', 'flex-shrink': '0' });
+    const buttons = {};
+    for (const k of ['select', 'pen', 'rect', 'text', 'color', 'width', 'send', 'close']) {
+      const b = make('button', { display: 'flex', 'align-items': 'center', 'justify-content': 'center', 'min-width': '36px', height: '36px', padding: k === 'send' ? '0 12px' : '0', border: '0', 'border-radius': '10px', background: k === 'send' ? '#f2f2f2' : 'transparent', color: '#111', cursor: 'pointer', font: '500 14px -apple-system, system-ui, sans-serif', 'white-space': 'nowrap' });
+      b.type = 'button'; b.title = NAMES[k]; b.setAttribute('aria-label', NAMES[k]);
+      if (k === 'send') {
+        // Its words when there is room, a check when the panel is narrow.
+        const words = make('span', {}); words.textContent = NAMES[k];
+        const tick = svgOf(ICONS.send); tick.style.setProperty('display', 'none', 'important');
+        b.append(words, tick); b._words = words; b._tick = tick;
+      } else if (ICONS[k]) b.appendChild(svgOf(ICONS[k], k === 'select'));
+      if (k === 'color' || k === 'width') { b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); }
       buttons[k] = b; bar.appendChild(b);
     }
+    // The browser panel can be 320px wide: there the toolbar packs tighter.
+    const fit = () => { pack(false); if (bar.scrollWidth > W.innerWidth - 16) pack(true); };
+    const pack = (narrow) => {
+      css(bar, { gap: narrow ? '0px' : '4px', padding: narrow ? '4px' : '6px', bottom: narrow ? '12px' : '24px' });
+      for (const k in buttons) css(buttons[k], { 'min-width': narrow ? '32px' : '36px', height: narrow ? '32px' : '36px' });
+      css(buttons.send, { padding: narrow ? '0' : '0 12px', background: narrow ? 'transparent' : '#f2f2f2' });
+      buttons.send._words.style.setProperty('display', narrow ? 'none' : 'inline', 'important');
+      buttons.send._tick.style.setProperty('display', narrow ? 'inline' : 'none', 'important');
+    };
+    // The colour and width menus open above the toolbar, as Claude's do.
+    const menu = make('div', { position: 'absolute', bottom: 'calc(100% + 8px)', display: 'none', 'flex-direction': 'column', padding: '6px', background: '#fff', 'border-radius': '14px', border: '1px solid rgba(0,0,0,0.12)', 'box-shadow': '0 6px 24px rgba(0,0,0,0.18)', 'min-width': '180px', 'overflow-y': 'auto', 'box-sizing': 'border-box' });
+    menu.setAttribute('role', 'menu');
+    bar.appendChild(menu);
+    let menuFor = null;
+    const paintPickers = () => {
+      buttons.color.replaceChildren(swatch(ink, 20));
+      buttons.width.replaceChildren(stroke(lineW));
+      const on = marks;
+      css(buttons.send, { opacity: on ? '1' : '0.45', cursor: on ? 'pointer' : 'default' });
+      buttons.send.setAttribute('aria-disabled', on ? 'false' : 'true');
+    };
+    const closeMenu = (refocus) => {
+      const was = menuFor;
+      menuFor = null; css(menu, { display: 'none' });
+      if (refocus && was) (typing || buttons[was]).focus();
+      for (const k of ['color', 'width']) { css(buttons[k], { background: 'transparent' }); buttons[k].setAttribute('aria-expanded', 'false'); }
+    };
+    const openMenu = (which) => {
+      if (menuFor === which) { closeMenu(); return; }
+      menuFor = which;
+      const list = which === 'color' ? COLORS : WIDTHS;
+      const current = which === 'color' ? ink : lineW;
+      const items = list.map(([name, v]) => {
+        const it = make('button', { display: 'flex', 'align-items': 'center', gap: '12px', height: '40px', 'flex-shrink': '0', padding: '0 10px', border: '0', 'border-radius': '8px', background: 'transparent', color: '#111', cursor: 'pointer', font: '15px -apple-system, system-ui, sans-serif', 'text-align': 'left' });
+        it.type = 'button'; it.setAttribute('role', 'menuitemradio'); it.setAttribute('aria-checked', v === current ? 'true' : 'false');
+        it.dataset.menu = which; it.dataset.value = String(v);
+        const name_ = make('span', { flex: '1' }); name_.textContent = name;
+        const tick = make('span', { width: '18px', color: BLUE, visibility: v === current ? 'visible' : 'hidden' });
+        tick.appendChild(svgOf(['M5 12l5 5L20 7']));
+        it.append(which === 'color' ? swatch(v, 22) : stroke(v), name_, tick);
+        it.addEventListener('mouseenter', () => css(it, { background: 'rgba(0,0,0,0.05)' }));
+        it.addEventListener('mouseleave', () => css(it, { background: 'transparent' }));
+        return it;
+      });
+      menu.replaceChildren(...items);
+      menu.setAttribute('aria-label', NAMES[which]);
+      const b = buttons[which];
+      // Above the toolbar, scrolling when the page is too short for all of it,
+      // and inside the window sideways.
+      const room = Math.max(120, bar.getBoundingClientRect().top - 16);
+      const barLeft = bar.getBoundingClientRect().left;
+      const want = b.offsetLeft + b.offsetWidth / 2 - 90;
+      const left = Math.min(Math.max(want, 8 - barLeft), W.innerWidth - 8 - 180 - barLeft);
+      css(menu, { display: 'flex', left: left + 'px', 'max-height': room + 'px' });
+      for (const k of ['color', 'width']) { css(buttons[k], { background: k === which ? 'rgba(0,0,0,0.08)' : 'transparent' }); buttons[k].setAttribute('aria-expanded', k === which ? 'true' : 'false'); }
+      const on = items.find(it => it.getAttribute('aria-checked') === 'true') || items[0];
+      if (on) on.focus();
+    };
+    // Arrow keys move through an open menu.
+    menu.addEventListener('keydown', (e) => {
+      if (!e.isTrusted || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+      e.preventDefault();
+      const items = [...menu.children];
+      const at = items.indexOf(root.activeElement);
+      const next = items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length];
+      if (next) next.focus();
+    });
+    // An open text box takes the colour and size as they change.
+    const textStyle = () => {
+      const back = LIGHT.includes(ink) ? '#1f1f1f' : '#ffffff';
+      const size = 12 + lineW * 2;
+      return { back, size, font: '600 ' + size + 'px -apple-system, system-ui, sans-serif' };
+    };
+    const restyleTyping = () => {
+      if (!typing) return;
+      const t = textStyle();
+      css(typing, { font: t.font, color: ink, background: t.back, border: '1px solid ' + ink, top: (typing._y - t.size) + 'px' });
+    };
     root.append(canvas, box, label, bar);
     (D.body || D.documentElement).appendChild(host);
     // What happens on the layer stays on it: the page's own bubbling
@@ -314,7 +407,7 @@ function pagePick(args) {
       css(canvas, { 'pointer-events': m === 'select' ? 'none' : 'auto' });
       if (m !== 'select') { hovered = null; css(box, { display: 'none' }); css(label, { display: 'none' }); }
     };
-    const showMarks = () => { marks = true; css(buttons.send, { display: 'flex' }); };
+    const showMarks = () => { marks = true; paintPickers(); };
 
     const selectorOf = (el) => {
       const esc = (W.CSS && W.CSS.escape) ? W.CSS.escape : (v) => String(v).replace(/[^\w-]/g, '\\$&');
@@ -391,6 +484,8 @@ function pagePick(args) {
       ['click', (e) => {
         if (!e.isTrusted || mode !== 'select' || onBar(e)) return;
         stop(e);
+        // A click away from an open menu only closes it.
+        if (menuFor) { closeMenu(true); return; }
         const el = under(e.clientX, e.clientY);
         if (!el) return;
         outline(el);
@@ -398,13 +493,13 @@ function pagePick(args) {
       }],
       ['keydown', (e) => {
         if (!e.isTrusted) return;
-        if (e.key === 'Escape') { stop(e); if (typing) { typing.remove(); typing = null; } else api.cancel(); }
+        if (e.key === 'Escape') { stop(e); if (menuFor) closeMenu(true); else if (typing) { typing.remove(); typing = null; } else api.cancel(); }
       }],
       // Marks are drawn for the window's size: a new size starts them over.
       ['resize', () => {
         canvas.width = Math.round(W.innerWidth * dpr); canvas.height = Math.round(W.innerHeight * dpr);
         if (g) { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineCap = 'round'; g.lineJoin = 'round'; }
-        marks = false; drawing = null; css(buttons.send, { display: 'none' });
+        marks = false; drawing = null; paintPickers(); closeMenu(); fit();
       }],
     ];
     for (const [t, fn] of listeners) W.addEventListener(t, fn, true);
@@ -412,10 +507,13 @@ function pagePick(args) {
     canvas.addEventListener('pointerdown', (e) => {
       if (!e.isTrusted || !g) return;
       e.preventDefault();
+      if (menuFor) { closeMenu(true); return; }
       if (mode === 'text') {
         if (typing) typing.remove();
         const x = e.clientX, y = e.clientY;
-        const input = make('input', { position: 'fixed', left: x + 'px', top: (y - 14) + 'px', 'min-width': '160px', font: '600 16px -apple-system, system-ui, sans-serif', color: INK, background: '#fff', border: '1px solid ' + INK, 'border-radius': '4px', padding: '2px 6px', outline: 'none', 'pointer-events': 'auto' });
+        // Text sits on a backing it can be read on: white, or dark for light inks.
+        const input = make('input', { position: 'fixed', left: x + 'px', 'min-width': '160px', 'border-radius': '4px', padding: '2px 6px', outline: 'none', 'pointer-events': 'auto' });
+        input._y = y;
         input.type = 'text';
         input.addEventListener('keydown', (k) => {
           if (!k.isTrusted) return;
@@ -423,10 +521,11 @@ function pagePick(args) {
           if (k.key === 'Enter') {
             const t = input.value.trim();
             if (t) {
-              g.font = '600 16px -apple-system, system-ui, sans-serif';
+              const { back, size, font } = textStyle();
+              g.font = font;
               const w = g.measureText(t).width;
-              g.fillStyle = '#fff'; g.fillRect(x - 4, y - 16, w + 8, 22);
-              g.fillStyle = INK; g.fillText(t, x, y);
+              g.fillStyle = back; g.fillRect(x - 4, y - size, w + 8, size * 1.3);
+              g.fillStyle = ink; g.fillText(t, x, y);
               showMarks();
             }
             input.remove(); if (typing === input) typing = null;
@@ -434,12 +533,13 @@ function pagePick(args) {
         });
         root.appendChild(input);
         typing = input;
+        restyleTyping();
         setTimeout(() => input.focus(), 0);
         return;
       }
       canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
       drawing = { x: e.clientX, y: e.clientY, snap: mode === 'rect' ? g.getImageData(0, 0, canvas.width, canvas.height) : null };
-      g.strokeStyle = INK; g.lineWidth = 3;
+      g.strokeStyle = ink; g.lineWidth = lineW;
       if (mode === 'pen') { g.beginPath(); g.moveTo(e.clientX, e.clientY); }
     });
     canvas.addEventListener('pointermove', (e) => {
@@ -462,13 +562,26 @@ function pagePick(args) {
       if (!e.isTrusted) return;
       const b = e.composedPath().find(n => n && n.tagName === 'BUTTON');
       if (!b) return;
+      if (b.dataset.menu) {
+        if (b.dataset.menu === 'color') ink = b.dataset.value;
+        else lineW = Number(b.dataset.value) || lineW;
+        closeMenu(); paintPickers(); restyleTyping();
+        if (typing) setTimeout(() => typing && typing.focus(), 0);
+        // Picking a colour or width means drawing: Select turns into the pen.
+        if (mode === 'select') setMode('pen');
+        return;
+      }
       const k = Object.keys(buttons).find(n => buttons[n] === b);
+      if (k === 'color' || k === 'width') { openMenu(k); return; }
+      closeMenu();
       if (k === 'close') api.cancel();
       else if (k === 'send') { if (marks) finish({ marks: true }); }
       else if (k) setMode(k);
     });
     // The page took the layer off (a framework re-rendering <body>).
     const watch = setInterval(() => { if (done) clearInterval(watch); else if (!host.isConnected) { clearInterval(watch); finish({ cancelled: true }); } }, 500);
+    paintPickers();
+    fit();
     setMode('select');
   });
 }
