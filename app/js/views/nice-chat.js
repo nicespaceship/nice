@@ -179,9 +179,14 @@ const NiceChatView = (() => {
   function _chatHTML(chat, project) {
     const msgs = ChatStore.messages(chat.id);
     return `<header class="nc-head">
-        <h1 class="nc-title">${_esc(chat.title || 'New chat')}</h1>
-        ${project ? `<a class="nc-head-project" href="#/project/${encodeURIComponent(project.id)}">${_esc(project.name)}</a>` : ''}
-        <button type="button" class="nc-head-btn" data-act="side" aria-label="Browser" aria-pressed="${_sideOpen ? 'true' : 'false'}" title="Browser">${Utils.icon('globe', 'icon-sm')}</button>
+        <div class="nc-head-name">
+          ${project ? `<a class="nc-head-project" href="#/project/${encodeURIComponent(project.id)}">${_esc(project.name)}</a><span class="nc-head-sep" aria-hidden="true">/</span>` : ''}
+          <h1 class="nc-title">${_esc(chat.title || 'New chat')}</h1>
+          <button type="button" class="nc-head-btn nc-head-menu" data-act="chat-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Chat options" title="Chat options">${Utils.icon('chevron-down', 'icon-sm')}</button>
+        </div>
+        <div class="nc-head-acts">
+          <button type="button" class="nc-head-btn" data-act="side" aria-label="Browser" aria-pressed="${_sideOpen ? 'true' : 'false'}" title="Browser">${Utils.icon('globe', 'icon-sm')}</button>
+        </div>
       </header>
       <div class="nc-thread" id="nc-thread" role="log" aria-live="polite" aria-label="Conversation">
         <div class="nc-thread-inner">${msgs.map(m => _msgHTML(chat, m)).join('')}</div>
@@ -320,6 +325,7 @@ const NiceChatView = (() => {
     else if (btn.dataset.act === 'retry') _retry(_route.id, btn.dataset.id);
     else if (btn.dataset.act === 'browse') _toggleBrowse(btn);
     else if (btn.dataset.act === 'side') _setSide(!_sideOpen);
+    else if (btn.dataset.act === 'chat-menu') _toggleChatMenu(btn);
     else if (btn.dataset.act === 'side-close') _setSide(false);
     else if (btn.dataset.act === 'side-live') _setLive(true);
     else if (btn.dataset.act === 'side-text') _setLive(false);
@@ -506,14 +512,16 @@ const NiceChatView = (() => {
     if (_route.kind === 'chat') {
       if (change.type === 'message' && change.chatId === _route.id) { _paintThread(); return; }
       // Its own rename or model pick changes only its title; nothing about
-      // other chats shows here. A store reloaded from another tab redraws.
-      if (change.type === 'chat' && change.id === _route.id) {
+      // other chats shows here. A move changes its project, so it redraws,
+      // as does a store reloaded from another tab.
+      const moved = change.type === 'chat' && change.id === _route.id && change.moved;
+      if (change.type === 'chat' && change.id === _route.id && !moved) {
         const t = _el.querySelector('.nc-title');
         const chat = ChatStore.chat(_route.id);
         if (t && chat) t.textContent = chat.title || 'New chat';
         return;
       }
-      if (change.type !== 'external' && change.type !== 'account' && change.type !== 'project') return;
+      if (!moved && change.type !== 'external' && change.type !== 'account' && change.type !== 'project') return;
     } else if (change.type === 'message') {
       return;
     }
@@ -1052,7 +1060,215 @@ const NiceChatView = (() => {
     setTimeout(() => _el && _el.querySelector('#nc-input')?.focus(), 0);
   }
 
+  /* ── The chat's menu (the chevron by its title) ──
+     Rename edits the title in place, Fork copies the chat so far into a new
+     one, Move to project files it, Copy as Markdown copies the
+     conversation, Delete asks first. R, F and D pick their item while the
+     menu is open, as in Claude. */
+  let _menu = null;      // the open menu
+  let _menuBtn = null;   // the chevron that opened it
+  let _menuOutside = null;
+
+  const _menuItem = (act, label, key, extra = '') => `<button type="button" class="side-popover-item nc-menu-item${act === 'delete' ? ' is-danger' : ''}" role="menuitem" data-act="${act}"${extra}>
+      <span>${_esc(label)}</span>${key ? `<kbd class="nc-menu-key" aria-hidden="true">${key}</kbd>` : ''}
+    </button>`;
+  const _menuDivider = '<div class="side-divider" role="separator"></div>';
+
+  function _toggleChatMenu(btn) {
+    if (_menu) { _closeChatMenu(true); return; }
+    const chat = _route && _route.kind === 'chat' ? ChatStore.chat(_route.id) : null;
+    if (!chat) return;
+    const menu = document.createElement('div');
+    menu.className = 'side-popover nc-chat-menu open';
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', 'Chat options');
+    menu.innerHTML = _menuItem('move', 'Move to project', '', ' aria-haspopup="menu" aria-expanded="false"').replace('</button>', `${Utils.icon('chevron-right', 'icon-sm')}</button>`)
+      + _menuDivider
+      + _menuItem('rename', 'Rename', 'R')
+      + _menuItem('fork', 'Fork', 'F')
+      + _menuDivider
+      + _menuItem('copy', 'Copy as Markdown', '')
+      + _menuDivider
+      + _menuItem('delete', 'Delete', 'D');
+    document.body.appendChild(menu);
+    _menu = menu;
+    _menuBtn = btn;
+    btn.setAttribute('aria-expanded', 'true');
+    _placeMenu(menu, btn.getBoundingClientRect(), 'below');
+    menu.addEventListener('click', _onMenuClick);
+    menu.addEventListener('keydown', _onMenuKey);
+    menu.addEventListener('mouseover', (e) => {
+      const item = e.target.closest('[role="menuitem"]');
+      if (!item || !_menu || item.closest('.nc-chat-submenu')) return;
+      if (item.dataset.act === 'move') _openMoveMenu(item, false); else _closeMoveMenu();
+    });
+    _menuOutside = (e) => {
+      if (e.target.closest('.nc-chat-menu') || (_menuBtn && _menuBtn.contains(e.target))) return;
+      _closeChatMenu(false);
+    };
+    document.addEventListener('mousedown', _menuOutside, true);
+    menu.querySelector('[role="menuitem"]')?.focus();
+  }
+
+  function _placeMenu(menu, r, where) {
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    let left, top;
+    if (where === 'right') {
+      left = r.right + 4 + w > window.innerWidth - 8 ? Math.max(8, r.left - w - 4) : r.right + 4;
+      top = Math.max(8, Math.min(r.top - 6, window.innerHeight - h - 8));
+    } else {
+      left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+      top = r.bottom + 4 + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 4) : r.bottom + 4;
+    }
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+  }
+
+  function _openMoveMenu(item, focus) {
+    const chat = _route && ChatStore.chat(_route.id);
+    if (!chat || !_menu) return;
+    let sub = _menu.querySelector('.nc-chat-submenu');
+    if (!sub) {
+      const here = chat.project_id || null;
+      const row = (id, name) => `<button type="button" class="side-popover-item nc-menu-item" role="menuitemradio" aria-checked="${(id || null) === here ? 'true' : 'false'}" data-act="move-to" data-project="${_attr(id || '')}">
+          <span>${_esc(name)}</span>${(id || null) === here ? Utils.icon('check', 'icon-sm') : ''}
+        </button>`;
+      const projects = ChatStore.projects();
+      sub = document.createElement('div');
+      sub.className = 'side-popover nc-chat-submenu open';
+      sub.setAttribute('role', 'menu');
+      sub.setAttribute('aria-label', 'Move to project');
+      sub.innerHTML = projects.map(p => row(p.id, p.name)).join('')
+        + (projects.length ? _menuDivider : '<p class="nc-menu-empty">No projects yet</p>')
+        + row(null, 'No project');
+      _menu.appendChild(sub);
+      _placeMenu(sub, item.getBoundingClientRect(), 'right');
+      item.setAttribute('aria-expanded', 'true');
+    }
+    if (focus) (sub.querySelector('[aria-checked="true"]') || sub.querySelector('[role^="menuitem"]'))?.focus();
+  }
+
+  function _closeMoveMenu() {
+    const sub = _menu && _menu.querySelector('.nc-chat-submenu');
+    if (!sub) return;
+    sub.remove();
+    _menu.querySelector('[data-act="move"]')?.setAttribute('aria-expanded', 'false');
+  }
+
+  function _closeChatMenu(refocus) {
+    if (!_menu) return;
+    _menu.remove();
+    _menu = null;
+    document.removeEventListener('mousedown', _menuOutside, true);
+    _menuOutside = null;
+    const btn = _menuBtn;
+    _menuBtn = null;
+    if (btn) { btn.setAttribute('aria-expanded', 'false'); if (refocus && btn.isConnected) btn.focus(); }
+  }
+
+  function _onMenuClick(e) {
+    const item = e.target.closest('[data-act]');
+    if (!item) return;
+    if (item.dataset.act === 'move') { _openMoveMenu(item, true); return; }
+    _chatMenuAction(item.dataset.act, item.dataset.project);
+  }
+
+  function _onMenuKey(e) {
+    const inSub = !!e.target.closest('.nc-chat-submenu');
+    const scope = inSub ? _menu.querySelector('.nc-chat-submenu') : _menu;
+    const items = [...scope.querySelectorAll(':scope > [role^="menuitem"]')];
+    const at = items.indexOf(document.activeElement);
+    const key = e.key;
+    if (key === 'Escape') {
+      e.preventDefault(); e.stopPropagation();
+      if (inSub) { _closeMoveMenu(); _menu.querySelector('[data-act="move"]')?.focus(); } else _closeChatMenu(true);
+    } else if (key === 'ArrowDown') { e.preventDefault(); items[(at + 1) % items.length]?.focus(); }
+    else if (key === 'ArrowUp') { e.preventDefault(); items[(at - 1 + items.length) % items.length]?.focus(); }
+    else if (key === 'Home') { e.preventDefault(); items[0]?.focus(); }
+    else if (key === 'End') { e.preventDefault(); items[items.length - 1]?.focus(); }
+    else if (key === 'ArrowRight' && !inSub && document.activeElement?.dataset.act === 'move') { e.preventDefault(); _openMoveMenu(document.activeElement, true); }
+    else if (key === 'ArrowLeft' && inSub) { e.preventDefault(); _closeMoveMenu(); _menu.querySelector('[data-act="move"]')?.focus(); }
+    else if (key === 'Tab') _closeChatMenu(true);
+    else if (!inSub && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const act = { r: 'rename', f: 'fork', d: 'delete' }[key.toLowerCase()];
+      if (act) { e.preventDefault(); _chatMenuAction(act); }
+    }
+  }
+
+  function _chatMenuAction(act, projectId) {
+    const id = _route && _route.kind === 'chat' ? _route.id : null;
+    const chat = id && ChatStore.chat(id);
+    _closeChatMenu(act !== 'rename' && act !== 'fork' && act !== 'delete');
+    if (!chat) return;
+    if (act === 'rename') _renameInPlace(chat);
+    else if (act === 'fork') {
+      const f = ChatStore.forkChat(id);
+      if (f) Router.navigate('#/chat/' + encodeURIComponent(f.id));
+    } else if (act === 'move-to') ChatStore.moveChat(id, projectId || null);
+    else if (act === 'copy') _copyMarkdown(chat);
+    else if (act === 'delete' && window.confirm(`Delete the chat "${chat.title || 'New chat'}"? This can't be undone.`)) ChatStore.deleteChat(id);
+    else if (act === 'delete') _el?.querySelector('[data-act="chat-menu"]')?.focus();
+  }
+
+  // The title turns into a box where it stands; Enter or leaving keeps the
+  // name, Escape puts the old one back.
+  function _renameInPlace(chat) {
+    const title = _el && _el.querySelector('.nc-title');
+    if (!title) return;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'nc-title-input';
+    input.maxLength = ChatStore.TITLE_MAX;
+    input.value = chat.title || '';
+    input.placeholder = 'New chat';
+    input.setAttribute('aria-label', 'Chat name');
+    title.replaceWith(input);
+    let done = false;
+    const finish = (save) => {
+      if (done) return;
+      done = true;
+      if (save) ChatStore.renameChat(chat.id, input.value);
+      const now = ChatStore.chat(chat.id);
+      const h1 = document.createElement('h1');
+      h1.className = 'nc-title';
+      h1.textContent = (now && now.title) || 'New chat';
+      if (input.isConnected) input.replaceWith(h1);
+      _el?.querySelector('[data-act="chat-menu"]')?.focus();
+    };
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+    });
+    input.addEventListener('blur', () => finish(true));
+    input.focus();
+    input.select();
+  }
+
+  function _chatMarkdown(chat) {
+    const out = [`# ${chat.title || 'New chat'}`];
+    for (const m of ChatStore.messages(chat.id)) {
+      if (m.status === 'pending') continue;
+      const who = m.role === 'user' ? 'You' : _label(m.model || _chatModel(chat));
+      const files = (m.files || []).map(f => f.name).join(', ');
+      const body = m.status === 'stopped' ? '_Stopped._' : String(m.text || '').trim();
+      const sources = (m.sources || []).map(c => `- [${(c.title || c.url).replace(/[[\]]/g, '')}](${c.url})`).join('\n');
+      out.push(`**${who}:**${files ? ` _(${files})_` : ''}\n\n${body}${sources ? `\n\nSources:\n${sources}` : ''}`);
+    }
+    return out.join('\n\n');
+  }
+
+  async function _copyMarkdown(chat) {
+    const say = (title, type) => { if (typeof Notify !== 'undefined') Notify.send({ title, type }); };
+    try {
+      await navigator.clipboard.writeText(_chatMarkdown(chat));
+      say('Copied the chat as Markdown', 'success');
+    } catch {
+      say('The chat could not be copied', 'error');
+    }
+  }
+
   function destroy() {
+    _closeChatMenu(false);
     if (_rec) { const rec = _rec; _rec = null; rec.done && rec.done(); try { rec.sr.abort(); } catch {} }
     if (_onStore) document.removeEventListener(ChatStore.EVENT, _onStore);
     if (_webPane) { _webPane.unmount(); _webPane = null; }
@@ -1067,5 +1283,5 @@ const NiceChatView = (() => {
 
   function _resetForTest() { _turns.clear(); _draft = {}; _files = {}; _browseDraft = {}; _sideOpen = false; _sideLive = false; _sideUrl = null; _sideReading = null; _sideError = null; _sentFiles.clear(); }
 
-  return { title, render, destroy, newProject, newChat, _resetForTest };
+  return { title, render, destroy, newProject, newChat, _chatMarkdown, _resetForTest };
 })();
