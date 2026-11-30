@@ -225,7 +225,7 @@ const CodeView = (() => {
             </button>
             <div class="code-chat-tools">
               <button type="button" class="code-icon-btn" id="code-keys" aria-label="API keys" title="API keys"><svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><use href="#icon-key"/></svg></button>
-              <button type="button" class="code-icon-btn" data-panel="files" aria-label="Files" title="Files"><svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><use href="#icon-folder"/></svg></button>
+              <button type="button" class="code-icon-btn" data-panel="files" aria-label="Files" title="${_attr('Files ' + FILES_KEY.label)}" aria-keyshortcuts="${FILES_KEY.aria}"><svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><use href="#icon-folder"/></svg></button>
               <button type="button" class="code-icon-btn" data-panel="terminal" aria-label="Terminal" title="Terminal"><svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><use href="#icon-terminal"/></svg></button>
               ${_browser() ? `<button type="button" class="code-icon-btn" data-panel="browser" aria-label="Browser" title="Browser"><svg class="icon icon-sm" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><use href="#icon-globe"/></svg></button>` : ''}
             </div>
@@ -271,6 +271,8 @@ const CodeView = (() => {
     el.querySelector('#code-change-folder').addEventListener('click', _openFolder);
     el.querySelector('#code-keys').addEventListener('click', (e) => { if (typeof OwnKeys !== 'undefined') OwnKeys.openKeys(e.currentTarget); });
     el.querySelectorAll('[data-panel]').forEach(b => b.addEventListener('click', () => _showPanel(b.dataset.panel, true)));
+    document.removeEventListener('keydown', _onShortcut);
+    document.addEventListener('keydown', _onShortcut);
     const tabs = [...el.querySelectorAll('.code-panel-tab')];
     tabs.forEach((b, i) => {
       b.addEventListener('click', () => _showPanel(b.dataset.tab));
@@ -312,6 +314,17 @@ const CodeView = (() => {
     el.querySelector('#code-model').addEventListener('change', (e) => {
       try { localStorage.setItem(MODEL_KEY, e.target.value); } catch {}
     });
+  }
+
+  // ⇧⌘F (Ctrl+Shift+F off the Mac) opens or closes the Files panel, as in Claude.
+  const MAC = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || '');
+  const FILES_KEY = MAC ? { label: '⇧⌘F', aria: 'Shift+Meta+F' } : { label: 'Ctrl+Shift+F', aria: 'Control+Shift+F' };
+  function _onShortcut(e) {
+    if (!_el || !_el.querySelector('.code-view') || e.defaultPrevented || e.repeat || !e.shiftKey || e.altKey) return;
+    if (String(e.key).toLowerCase() !== 'f' && e.code !== 'KeyF') return;
+    if (!(MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)) return;
+    e.preventDefault();
+    _showPanel('files', true);
   }
 
   function _showPanel(tab, toggle) {
@@ -1082,6 +1095,7 @@ const CodeView = (() => {
     // The conversation and the terminal keep running while the user is on
     // another page; only the DOM goes, and the browser is hidden.
     if (_webPane) { _webPane.unmount(); _webPane = null; }
+    document.removeEventListener('keydown', _onShortcut);
     if (typeof OwnKeys !== 'undefined') OwnKeys.closeKeys();
     document.removeEventListener(_ownKeysEvent(), _onOwnKeys);
     _el = null;
