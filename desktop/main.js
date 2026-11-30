@@ -99,6 +99,9 @@ function createWindow() {
       additionalArguments: ['--nice-version=' + require('./package.json').version],
     },
     titleBarStyle: 'hiddenInset', // macOS native title bar
+    // Centred in the app's 52px header row; the page leaves room for them
+    // (html.desktop-mac in app.css).
+    trafficLightPosition: { x: 18, y: 20 },
     show: false,
   });
 

@@ -2828,6 +2828,11 @@ const NICE = (() => {
   /* ── Init ── */
   function init() {
     _initErrorHandlers();
+    // The Mac desktop app draws its window buttons over the page's top-left
+    // corner, and its header rows move the window (app.css).
+    if (window.NiceDesktop && window.NiceDesktop.isDesktop && window.NiceDesktop.platform === 'darwin') {
+      document.documentElement.classList.add('desktop-mac');
+    }
     _migrateStorage();
     _hydrateEnabledModels();
     _captureUTM();

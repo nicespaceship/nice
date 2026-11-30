@@ -1224,6 +1224,22 @@ h4 { font-size: var(--text-base); font-weight: var(--fw-medium); line-height: va
   .app-sidebar:not(.open) .side-actions { padding:4px 0; }
   .app-sidebar:not(.open) #app-sidebar-toggle .icon { transform:scaleX(-1); }
 }
+/* The Mac desktop app: its window buttons sit at the top-left of the
+   sidebar header (main.js trafficLightPosition), so the toggle starts after
+   them, or, on the narrow rail, below them (themes pad it too, LCARS
+   more strongly, hence the .open selector). Header rows move the window, as
+   a title bar does; what is clickable in them stays clickable. */
+.desktop-mac .side-header, .desktop-mac .app-sidebar.open .side-header { padding-left:80px; }
+@media (min-width:769px) {
+  .desktop-mac .app-sidebar:not(.open) .side-header { height:auto; padding:44px 0 4px; }
+}
+.desktop-mac :is(.side-header, .nc-head, .nc-side-tabs) { -webkit-app-region:drag; }
+.desktop-mac :is(.side-header, .nc-head, .nc-side-tabs) :is(a, button, input, select, textarea, [role="button"], [tabindex]) { -webkit-app-region:no-drag; }
+/* A drag region ignores what is drawn over it, so menus and dialogs that
+   open over a header row cut themselves out of it. Closed, they must leave
+   the page (display:none or removed): one only faded out would still cut
+   the whole window out of the drag region. */
+.desktop-mac :is(.side-popover, [role="menu"], [role="dialog"], .modal-overlay, .auth-modal-overlay, .upgrade-modal-overlay, .cmd-palette, #notify-container) { -webkit-app-region:no-drag; }
 /* NICE / Code switch */
 .app-mode {
   display:inline-flex; align-items:center; gap:2px; padding:3px;
