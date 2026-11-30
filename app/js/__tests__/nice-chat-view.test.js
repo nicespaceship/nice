@@ -12,7 +12,7 @@
  *   - everything user-written is escaped.
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, onTestFinished } from 'vitest';
 import { installViewMocks, loadModule } from './helpers/view-harness.js';
 
 const mocks = installViewMocks();
@@ -658,6 +658,29 @@ describe('NiceChatView web search', () => {
     expect(ChatBrowse.read).toHaveBeenCalledWith('https://cats.test/a', lastSession);
     expect(el.querySelector('.nc-reader-title').textContent).toBe('Cats <i>page</i>');
     expect(el.querySelector('.nc-reader i')).toBeNull();
+  });
+
+  it('opens a link in a reply in the Browser panel too', async () => {
+    const md = PromptPanel._md;
+    PromptPanel._md = (t) => `<p>${Utils.esc(t).replace(/\[([^\]]+)\]\((https:[^)]+)\)/g, '<a href="$2" target="_blank" class="monitor-link">$1</a>')}</p>`;
+    onTestFinished(() => { PromptPanel._md = md; });
+    mount('/');
+    el.querySelector('#nc-browse').click();
+    const read = new Map();
+    ChatBrowse.read = vi.fn(async (url) => { const p = { url, title: 'Bills', text: 'Recap' }; read.set(url, p); return p; });
+    ChatBrowse.page = (url) => read.get(url) || null;
+    replies = [{ text: 'The Bills won. ([bills.test](https://bills.test/recap))', done: true }];
+    type('Score?');
+    send();
+    await settle();
+    const link = el.querySelector('.nc-msg-assistant .nc-md a');
+    expect(link.getAttribute('href')).toBe('https://bills.test/recap');
+    const plain = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    link.dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(true);
+    await settle();
+    expect(ChatBrowse.read).toHaveBeenCalledWith('https://bills.test/recap', lastSession);
+    expect(el.querySelector('.nc-reader-title').textContent).toBe('Bills');
   });
 
   it('says when a source couldn\'t be read', async () => {
