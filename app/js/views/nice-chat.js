@@ -304,9 +304,10 @@ const NiceChatView = (() => {
   }
 
   function _onClick(e) {
-    // A source, or a page a reply read, opens in the Browser panel. A click
-    // with a modifier (a new tab, a new window) is the browser's.
-    const link = e.target.closest('.nc-sources-list a, .nc-step a');
+    // A source, a page a reply read, or a link in a reply opens in the
+    // Browser panel. A click with a modifier (a new tab, a new window) is
+    // the browser's.
+    const link = e.target.closest('.nc-sources-list a, .nc-step a, .nc-msg-assistant .nc-md a');
     if (link && _el.contains(link) && e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
       && /^https?:\/\//i.test(link.getAttribute('href') || '')) {
       e.preventDefault();
