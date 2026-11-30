@@ -47,12 +47,12 @@ function serveApp() {
       return new Response(null, { status: 302, headers: { location: APP_PAGE, 'content-security-policy': AppProtocol.CSP } });
     }
     const hit = AppProtocol.resolveAppRequest(request.url, ROOT);
-    const notFound = () => new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'content-security-policy': AppProtocol.CSP } });
+    const notFound = () => new Response('Not found', { status: 404, headers: AppProtocol.fileHeaders('text/plain; charset=utf-8', AppProtocol.CSP) });
     if (!hit) return notFound();
     try {
       const body = await fs.promises.readFile(hit.file);
       const csp = hit.isDocument ? AppProtocol.cspFor(body.toString('utf8')) : AppProtocol.CSP;
-      return new Response(body, { headers: { 'content-type': hit.mime, 'x-content-type-options': 'nosniff', 'content-security-policy': csp } });
+      return new Response(body, { headers: AppProtocol.fileHeaders(hit.mime, csp) });
     } catch {
       return notFound();
     }
