@@ -143,4 +143,16 @@ function stopWhenPageGoes(contents, stop) {
   contents.on('render-process-gone', () => stop());
 }
 
-module.exports = { SCHEME, HOST, ORIGIN, CSP, API_HOSTS, SERVED_DIRS, cspFor, resolveAppRequest, isAppPage, replacesAppPage, stopWhenPageGoes };
+/**
+ * Headers for a served file. no-cache: Chromium keeps nice:// responses in
+ * its cache, and a plain reload checks only the page itself, so after an
+ * update the old scripts ran until a force reload. The files come from disk,
+ * so asking again each time costs nothing. no-cache rather than no-store:
+ * with no validators it refetches all the same, and it keeps the page in the
+ * back/forward cache.
+ */
+function fileHeaders(mime, csp) {
+  return { 'content-type': mime, 'x-content-type-options': 'nosniff', 'content-security-policy': csp, 'cache-control': 'no-cache' };
+}
+
+module.exports = { SCHEME, HOST, ORIGIN, CSP, API_HOSTS, SERVED_DIRS, cspFor, resolveAppRequest, isAppPage, replacesAppPage, stopWhenPageGoes, fileHeaders };

@@ -5,7 +5,7 @@ import path from 'path';
 
 const require = createRequire(import.meta.url);
 const { EventEmitter } = require('events');
-const { resolveAppRequest, CSP, ORIGIN, cspFor, isAppPage, replacesAppPage, stopWhenPageGoes } = require('../app-protocol.js');
+const { resolveAppRequest, CSP, ORIGIN, cspFor, isAppPage, replacesAppPage, stopWhenPageGoes, fileHeaders } = require('../app-protocol.js');
 
 const ROOT = path.resolve('/repo');
 
@@ -135,5 +135,11 @@ describe('the page policy', () => {
     expect(connect).not.toContain('*');
     expect(connect).toContain('https://api.nicespaceship.ai');
     expect(connect).toContain('https://zacllshbgmnwsmliteqx.supabase.co');
+  });
+});
+
+describe('served files', () => {
+  it('are fetched again on every load, so a reload after an update runs the new code', () => {
+    expect(fileHeaders('text/javascript', CSP)).toEqual({ 'content-type': 'text/javascript', 'x-content-type-options': 'nosniff', 'content-security-policy': CSP, 'cache-control': 'no-cache' });
   });
 });
