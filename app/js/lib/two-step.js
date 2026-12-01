@@ -104,9 +104,15 @@ const TwoStep = (() => {
      in on the auth event the refresh fires. */
   async function useCode(code) {
     await _recovery('use', { code: String(code) });
-    const auth = SB.client && SB.client.auth;
-    if (auth && auth.refreshSession) await auth.refreshSession();
     _emit();
+    const auth = SB.client && SB.client.auth;
+    let refreshed = false;
+    try { refreshed = !!(auth && auth.refreshSession && !(await auth.refreshSession()).error); } catch { /* below */ }
+    if (!refreshed) {
+      const err = new Error('Your recovery code worked and two-step sign-in is off. Reload the page to continue.');
+      err.spent = true;
+      throw err;
+    }
   }
 
   async function turnOff(factorId) {
@@ -182,7 +188,7 @@ const TwoStep = (() => {
         document.body.appendChild(a);
         a.click();
         a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 0);
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       });
       const done = dlg.querySelector('[data-done]');
       done.addEventListener('click', () => { _close(dlg); resolve(); });
@@ -303,8 +309,10 @@ const TwoStep = (() => {
           settle(true);
           if (typeof Notify !== 'undefined') Notify.send({ title: 'Two-step sign-in is off', message: 'You used a recovery code. Turn two-step sign-in on again in Security.', type: 'warning' });
         } catch (x) {
-          rSubmit.disabled = false;
           rErr.textContent = (x && x.message) || 'That recovery code did not work.';
+          // A spent code can't be used again: leave reloading as the way on.
+          if (x && x.spent) { rInput.disabled = true; return; }
+          rSubmit.disabled = false;
           rInput.select();
         }
       });

@@ -177,6 +177,24 @@ describe('recovery codes', () => {
     await expect(p).resolves.toBe(false);
   });
 
+  it('a spent code whose session refresh fails says to reload and keeps the dialog', async () => {
+    stubMfa();
+    globalThis.SB.client.auth.refreshSession = vi.fn(async () => ({ data: null, error: new Error('network') }));
+    stubFns(() => ({ data: { ok: true }, error: null }));
+    const p = TwoStep.ask(session);
+    let settled = false;
+    p.then(() => { settled = true; });
+    document.querySelector('[data-recover]').click();
+    const recover = document.querySelector('.two-step-recover');
+    recover.querySelector('input').value = 'ABCDEFGHJKMNPQRS';
+    recover.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush(); await flush();
+    expect(recover.querySelector('.two-step-error').textContent).toContain('Reload the page');
+    expect(recover.querySelector('input').disabled).toBe(true);
+    expect(document.getElementById('two-step-ask')).toBeTruthy();
+    expect(settled).toBe(false);
+  });
+
   it('a recovery code of the wrong length is refused without calling the server', async () => {
     stubMfa();
     const invoke = stubFns(() => ({ data: {}, error: null }));
