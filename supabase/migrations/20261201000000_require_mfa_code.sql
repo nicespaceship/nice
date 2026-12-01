@@ -15,8 +15,7 @@
 -- migration if any table with row security lacks it, and re-running the
 -- loop in a later migration covers new tables.
 --
--- is_admin() also requires the code, so every admin RPC and admin policy
--- that asks it does too.
+-- is_admin() also requires the code, so every admin RPC that asks it does too.
 
 CREATE OR REPLACE FUNCTION public.mfa_satisfied()
 RETURNS boolean
@@ -93,3 +92,55 @@ BEGIN
     'anon can run mfa_satisfied()';
 END
 $check$;
+
+-- Every signed-in query now runs mfa_satisfied(), which reads auth.mfa_factors
+-- as this migration's owner. If that read were refused, every signed-in user
+-- would be locked out, so check it the way a signed-in user meets it: as
+-- authenticated, on an aal1 session, for an account without two-step (who
+-- must still see their profile) and, when there is one, an account with it
+-- (who must not). The test runs in a subtransaction that is rolled back.
+DO $smoke$
+DECLARE
+  v_plain    uuid;
+  v_mfa      uuid;
+  v_ok       boolean;
+  v_seen     integer;
+  v_mfa_seen integer;
+BEGIN
+  SELECT p.id INTO v_plain FROM public.profiles p
+  WHERE NOT EXISTS (SELECT 1 FROM auth.mfa_factors f WHERE f.user_id = p.id AND f.status = 'verified')
+  LIMIT 1;
+  SELECT f.user_id INTO v_mfa FROM auth.mfa_factors f
+  JOIN public.profiles p ON p.id = f.user_id
+  WHERE f.status = 'verified' LIMIT 1;
+
+  IF v_plain IS NULL THEN
+    RAISE NOTICE 'require_mfa_code smoke skipped: no profile without two-step to test';
+    RETURN;
+  END IF;
+
+  BEGIN
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', v_plain, 'role', 'authenticated', 'aal', 'aal1')::text, true);
+    PERFORM set_config('role', 'authenticated', true);
+    IF current_user <> 'authenticated' OR auth.uid() IS DISTINCT FROM v_plain THEN
+      RAISE EXCEPTION 'smoke setup failed: current_user=%, auth.uid()=%', current_user, auth.uid();
+    END IF;
+    v_ok := public.mfa_satisfied();
+    SELECT count(*) INTO v_seen FROM public.profiles WHERE id = v_plain;
+
+    IF v_mfa IS NOT NULL THEN
+      PERFORM set_config('request.jwt.claims', json_build_object('sub', v_mfa, 'role', 'authenticated', 'aal', 'aal1')::text, true);
+      SELECT count(*) INTO v_mfa_seen FROM public.profiles WHERE id = v_mfa;
+    END IF;
+
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'require_mfa_code smoke done';
+  EXCEPTION
+    WHEN raise_exception THEN
+      IF SQLERRM <> 'require_mfa_code smoke done' THEN RAISE; END IF;
+  END;
+
+  ASSERT v_ok IS TRUE, 'mfa_satisfied() is false for an account without two-step';
+  ASSERT v_seen = 1, 'an account without two-step cannot read its own profile';
+  ASSERT v_mfa IS NULL OR v_mfa_seen = 0, 'an aal1 session still reads the profile of an account with two-step';
+END
+$smoke$;
