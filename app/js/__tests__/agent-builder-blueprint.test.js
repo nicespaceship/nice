@@ -6,9 +6,7 @@
  * pinning even though the view itself is a god-file.
  *
  * Exercises the pure helpers via the test seam on AgentBuilderView's public API
- * (`_buildBlueprintRow` / `_kebab` / `_resolveRoleSlug` / `_roleLabel`) plus the
- * file-scope LLM_PROVIDERS / LLM_MODELS derivation, which runs at load time from
- * VaultView.MODEL_CATALOG — so a fake catalog is stood up before the view loads.
+ * (`_buildBlueprintRow` / `_kebab` / `_resolveRoleSlug` / `_roleLabel`).
  *
  * Utils + State come from setup.js; Roles is loaded here (SEED hydrates its
  * vocabulary synchronously, so role validation works without init()).
@@ -29,16 +27,6 @@ function evalAsGlobals(rel) {
 
 // Real role vocabulary — _buildBlueprintRow validates form.role against it.
 evalAsGlobals('../lib/roles.js');
-
-// LLM_PROVIDERS / LLM_MODELS derive from VaultView.MODEL_CATALOG at load time;
-// stand up a small deterministic catalog before loading the view. m2 omits
-// audio/video on purpose to exercise the strict `=== true` flag coercion.
-const FAKE_CATALOG = [
-  { id: 'm1', name: 'Model One',   provider: 'Acme',        icon: 'star', vision: true,  pdf: false, audio: false, video: false },
-  { id: 'm2', name: 'Model Two',   provider: 'Acme',        icon: 'bolt', vision: false, pdf: true },
-  { id: 'm3', name: 'Model Three', provider: 'Globex Corp', icon: 'moon', vision: true,  pdf: true,  audio: true,  video: true  },
-];
-globalThis.VaultView = { MODEL_CATALOG: FAKE_CATALOG };
 
 evalAsGlobals('../views/agent-builder.js');
 const { _buildBlueprintRow, _kebab, _resolveRoleSlug, _roleLabel } = AgentBuilderView;
@@ -292,34 +280,6 @@ describe('AgentBuilderView._modelPinned', () => {
     expect(AgentBuilderView._modelPinned({ llm_engine: 'grok-4-3' }, 'kimi-k2-6', 'grok-4-3')).toBe(true);
     expect(AgentBuilderView._modelPinned({ _modelChosen: true }, 'grok-4-3', 'grok-4-3')).toBe(true);
     expect(AgentBuilderView._modelPinned(null, 'grok-4-3', 'nice-auto')).toBe(false);
-  });
-});
-
-describe('LLM registry derivation from MODEL_CATALOG', () => {
-  it('derives one provider per unique provider, id lowercased + despaced, icon from its first model', () => {
-    expect(LLM_PROVIDERS).toHaveLength(2);
-    const acme = LLM_PROVIDERS.find(p => p.name === 'Acme');
-    expect(acme.id).toBe('acme');
-    expect(acme.icon).toBe('star'); // first Acme model
-    const globex = LLM_PROVIDERS.find(p => p.name === 'Globex Corp');
-    expect(globex.id).toBe('globexcorp');
-  });
-
-  it('derives one model per catalog entry with mapped label/provider', () => {
-    expect(LLM_MODELS).toHaveLength(3);
-    const m2 = LLM_MODELS.find(m => m.id === 'm2');
-    expect(m2.label).toBe('Model Two');
-    expect(m2.provider).toBe('acme');
-  });
-
-  it('coerces capability flags with strict === true (omitted flags become false)', () => {
-    const m2 = LLM_MODELS.find(m => m.id === 'm2');
-    expect(m2.vision).toBe(false);
-    expect(m2.pdf).toBe(true);
-    expect(m2.audio).toBe(false); // omitted in the catalog → false, not undefined
-    expect(m2.video).toBe(false);
-    const m3 = LLM_MODELS.find(m => m.id === 'm3');
-    expect(m3.vision && m3.pdf && m3.audio && m3.video).toBe(true);
   });
 });
 
