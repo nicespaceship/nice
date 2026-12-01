@@ -23,6 +23,7 @@ const PRECACHE_ASSETS = [
   '/app/js/lib/state.js',
   '/app/js/lib/markdown.js',
   '/app/js/lib/supabase.js',
+  '/app/js/lib/two-step.js',
   '/app/js/lib/router.js',
   '/app/js/lib/notify.js',
   '/app/js/lib/command-palette.js',

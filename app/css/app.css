@@ -7920,6 +7920,22 @@ html:has(.space-reactor) .jv-pp-reactor {
 }
 
 /* ── Security View ──────────────────────────────────────────── */
+/* Above the sign-in and password-reset dialogs, so a reset link's session gives its code first and the reset form waits underneath. */
+.two-step-overlay { z-index:600; }
+.two-step-box { max-width:420px; }
+.two-step-form { display:flex; flex-direction:column; gap:10px; }
+/* A QR code needs dark modules on a light ground to scan, in every theme. */
+.two-step-qr { align-self:center; width:180px; height:180px; background:#fff; padding:8px; border-radius:var(--radius); }
+.two-step-secret { font-family:var(--font-m); font-size:var(--text-xs); word-break:break-all; }
+.two-step-label { font-family:var(--font-b); font-size:var(--text-sm); color:var(--text); }
+.two-step-code {
+  font-family:var(--font-m); font-size:var(--text-md); letter-spacing:var(--tracking-normal);
+  padding:8px 10px; background:var(--bg); color:var(--text);
+  border:var(--border-width) solid var(--border); border-radius:var(--radius);
+}
+.two-step-code:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+.two-step-error { font-family:var(--font-b); font-size:var(--text-xs); color:var(--color-error); min-height:1em; margin:0; }
+.two-step-actions { display:flex; justify-content:flex-end; gap:8px; }
 .security-wrap { max-width:var(--width-large); margin:0 auto; display:flex; flex-direction:column; gap:24px; }
 .security-header { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; }
 .security-title { font-family:var(--font-b); font-size:var(--text-lg); font-weight:var(--fw-bold); margin:0; }

@@ -1822,7 +1822,22 @@ const NICE = (() => {
     // opened) and drops them when the account changes.
     if (typeof McpBridge !== 'undefined') McpBridge.watchAccount();
 
-    SB.auth.onAuthChange((user, _session, event) => {
+    // An account with two-step sign-in stays out until its code is given
+    // (TwoStep.gate). The database and the edge functions refuse its
+    // password-only session anyway; this is what asks for the code.
+    const twoStep = typeof TwoStep !== 'undefined';
+    const hold = () => {
+      if (State.get('user')) _teardownAccount();
+      State.set('user', null);
+    };
+    if (twoStep) TwoStep.onSignOut(() => signOut().catch(() => window.location.reload()));
+
+    SB.auth.onAuthChange((user, session, event) => {
+      if (twoStep) {
+        const g = TwoStep.gate(user ? session : null, event);
+        if (g.hold) { hold(); return; }
+        event = g.event;
+      }
       State.set('user', user);
       if (user) {
         // Send the user back to where they were before signing in, if a
@@ -1863,9 +1878,7 @@ const NICE = (() => {
         // First-run check: show setup wizard for new users with no spaceships
         _checkFirstRun(user);
       } else {
-        // Tear down the notifications realtime channel on sign-out so we stop
-        // streaming a signed-out session's rows.
-        if (typeof Notify !== 'undefined' && Notify.teardownRealtime) Notify.teardownRealtime();
+        _teardownAccount();
       }
       // Handle session expiry — prompt re-login
       if (event === 'TOKEN_REFRESHED' && !user) {
@@ -1892,7 +1905,14 @@ const NICE = (() => {
     if (typeof ConsentPrompt !== 'undefined') ConsentPrompt.init();
 
     // Check initial session
-    SB.auth.getUser().then(user => {
+    // The stored session can be older than the account: two-step sign-in
+    // may have been turned on elsewhere. Check again with the fresh user; a
+    // session that cannot be read counts as one without its code.
+    SB.auth.getUser().then(async user => {
+      if (user && twoStep) {
+        const session = await SB.auth.getSession();
+        if (TwoStep.gate(Object.assign({}, session || {}, { user }), 'INITIAL_SESSION').hold) { hold(); return; }
+      }
       State.set('user', user);
       if (user) { _migrateLocalSpaceships(user); _loadTokenBalance(user); _loadAdminFlag(user); }
     }).catch(() => {
@@ -1955,6 +1975,17 @@ const NICE = (() => {
   /* ── Token Balance ── */
   let _tokenBalanceSub = null;
 
+  // Stops what streams for an account once it is out: notifications and
+  // the token balance.
+  function _teardownAccount() {
+    if (typeof Notify !== 'undefined' && Notify.teardownRealtime) Notify.teardownRealtime();
+    if (_tokenBalanceSub) {
+      try { SB.client.removeChannel(_tokenBalanceSub); } catch { /* already gone */ }
+      _tokenBalanceSub = null;
+    }
+    State.set('token_balance', null);
+  }
+
   async function _loadTokenBalance(user) {
     if (!user || !SB.isReady()) return;
     try {
@@ -1967,6 +1998,8 @@ const NICE = (() => {
       // populates State once the webhook creates one on first subscribe.
       // UI reads `balance.pools` with optional chaining, so a missing row
       // renders the zero-state correctly without a fabricated fallback.
+      // The account may have been held back for its code meanwhile.
+      if ((State.get('user') || {}).id !== user.id) return;
       if (data) State.set('token_balance', data);
     } catch (err) {
       console.warn('[NICE] Failed to load token balance:', err.message);
@@ -1999,6 +2032,8 @@ const NICE = (() => {
     if (typeof SetupWizard !== 'undefined' && SetupWizard.shouldShow && !SetupWizard.shouldShow()) return;
     // Wait a moment for the app to settle
     await new Promise(r => setTimeout(r, 1500));
+    // The account may have been held back for its two-step code meanwhile.
+    if ((State.get('user') || {}).id !== user.id) return;
     // Check if user has any spaceships — skip wizard if they do
     const ships = State.get('user_spaceships') || [];
     if (ships.length > 0) {

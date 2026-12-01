@@ -21,6 +21,7 @@ const SCRIPTS = [
   'app/js/lib/skin.js',
   'app/js/lib/rate-limiter.js',
   'app/js/lib/supabase.js',
+  'app/js/lib/two-step.js',
   'app/js/lib/offline-queue.js',
   'app/js/lib/router.js',
   'app/js/lib/blueprint-utils.js',
