@@ -402,6 +402,12 @@ verify_jwt = false
 [functions.delete-account]
 verify_jwt = false
 
+# Two-step recovery codes: status, new codes (aal2 only) and using one,
+# which turns two-step off. ES256 JWT; validates the caller internally via
+# auth.getUser. Deploy with --no-verify-jwt.
+[functions.mfa-recovery]
+verify_jwt = false
+
 # Google / Microsoft MCP servers. Not called directly from the client: invoked
 # server-to-server by mcp-gateway, which forwards the caller's Authorization
 # header (the user's ES256 JWT), so the platform gateway would reject the token
