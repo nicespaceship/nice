@@ -2032,6 +2032,8 @@ const NICE = (() => {
     if (typeof SetupWizard !== 'undefined' && SetupWizard.shouldShow && !SetupWizard.shouldShow()) return;
     // Wait a moment for the app to settle
     await new Promise(r => setTimeout(r, 1500));
+    // The account may have been held back for its two-step code meanwhile.
+    if ((State.get('user') || {}).id !== user.id) return;
     // Check if user has any spaceships — skip wizard if they do
     const ships = State.get('user_spaceships') || [];
     if (ships.length > 0) {
