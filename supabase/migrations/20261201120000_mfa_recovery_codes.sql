@@ -44,8 +44,10 @@ CREATE POLICY mfa_required ON public.mfa_recovery_attempts AS RESTRICTIVE FOR AL
 
 -- Spends one code, atomically, so two requests can't both use it.
 -- Returns 'ok', 'wrong' or 'limited'. A wrong code is counted; a used
--- code counts as wrong.
-CREATE OR REPLACE FUNCTION public.use_mfa_recovery_code(p_user uuid, p_hash text)
+-- code counts as wrong, and so does a code made before p_since (the start
+-- of the account's current two-step setup), so turning two-step off and on
+-- again retires the old codes.
+CREATE OR REPLACE FUNCTION public.use_mfa_recovery_code(p_user uuid, p_hash text, p_since timestamptz)
 RETURNS text
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -67,7 +69,7 @@ BEGIN
 
   UPDATE public.mfa_recovery_codes
   SET used_at = now()
-  WHERE user_id = p_user AND code_hash = p_hash AND used_at IS NULL
+  WHERE user_id = p_user AND code_hash = p_hash AND used_at IS NULL AND created_at >= p_since
   RETURNING id INTO spent;
 
   IF spent IS NULL THEN
@@ -78,18 +80,26 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.use_mfa_recovery_code(uuid, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.use_mfa_recovery_code(uuid, text) TO service_role;
+REVOKE ALL ON FUNCTION public.use_mfa_recovery_code(uuid, text, timestamptz) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.use_mfa_recovery_code(uuid, text, timestamptz) TO service_role;
 
 DO $check$
+DECLARE
+  r text;
+  t text;
+  priv text;
 BEGIN
-  IF has_table_privilege('authenticated', 'public.mfa_recovery_codes', 'SELECT')
-     OR has_table_privilege('anon', 'public.mfa_recovery_codes', 'SELECT') THEN
-    RAISE EXCEPTION 'mfa_recovery_codes is readable by an app role';
-  END IF;
-  IF has_function_privilege('authenticated', 'public.use_mfa_recovery_code(uuid, text)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.use_mfa_recovery_code(uuid, text)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'use_mfa_recovery_code is callable by an app role';
-  END IF;
+  FOREACH r IN ARRAY ARRAY['anon', 'authenticated'] LOOP
+    FOREACH t IN ARRAY ARRAY['public.mfa_recovery_codes', 'public.mfa_recovery_attempts'] LOOP
+      FOREACH priv IN ARRAY ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE'] LOOP
+        IF has_table_privilege(r, t, priv) THEN
+          RAISE EXCEPTION '% can % on %', r, priv, t;
+        END IF;
+      END LOOP;
+    END LOOP;
+    IF has_function_privilege(r, 'public.use_mfa_recovery_code(uuid, text, timestamptz)', 'EXECUTE') THEN
+      RAISE EXCEPTION '% can call use_mfa_recovery_code', r;
+    END IF;
+  END LOOP;
 END
 $check$;
