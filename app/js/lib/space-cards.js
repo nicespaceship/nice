@@ -25,50 +25,16 @@ const SpaceCards = (() => {
   function _canon(id) {
     return (typeof LLMConfig !== 'undefined' && LLMConfig.canonicalize) ? LLMConfig.canonicalize(id) : id;
   }
-  function _autoId() {
-    return (typeof LLMConfig !== 'undefined' && LLMConfig.AUTO_ID) || 'nice-auto';
-  }
   function _catalog() {
     return (typeof ModelCatalog !== 'undefined' && ModelCatalog.MODEL_CATALOG) || [];
   }
-  function _entry(id) {
-    return (typeof ModelCatalog !== 'undefined' && ModelCatalog.getById) ? ModelCatalog.getById(id) : null;
-  }
-
-  const _own = (id) => typeof OwnKeys !== 'undefined' && OwnKeys.isOwnKey(id);
-  function label(id) { return _own(id) ? OwnKeys.label(id) : (_entry(id)?.name || id); }
-  function provider(id) { return _own(id) ? OwnKeys.providerLabel(id) : (_entry(id)?.provider || ''); }
-  function poolLabel(id) {
-    if (_own(id)) return '';
-    if (typeof TokenConfig === 'undefined' || TokenConfig.isFreeModel(id)) return 'Free';
-    const pool = TokenConfig.poolFor(id);
-    return (pool && TokenConfig.POOLS[pool] && TokenConfig.POOLS[pool].label) || 'Paid';
-  }
-
-  /* The plan can run the model: free models always, paid ones with Pro plus
-     the pool's add-on. The token balance is left out on purpose: an empty
-     pool keeps its card, and the server's 402 says so on that card. */
-  function planAllows(id) {
-    // The user's own key: their provider bills them, not a NICE plan.
-    if (_own(id)) return true;
-    if (typeof TokenConfig === 'undefined' || TokenConfig.isFreeModel(id)) return true;
-    if (typeof Subscription === 'undefined' || !Subscription.isPro || !Subscription.isPro()) return false;
-    const addon = TokenConfig.requiredAddon(TokenConfig.poolFor(id));
-    const addons = Subscription.getAddons ? Subscription.getAddons() : [];
-    return !addon || addons.includes(addon);
-  }
-
-  /* Cards, in catalog order: the models switched on in Settings that the
-     plan can run, then the models on the user's own keys switched on in API
-     keys (desktop app). NICE Auto routes between models and gets no card. */
-  function available() {
-    let enabled = typeof State !== 'undefined' ? State.get('enabled_models') : null;
-    if (!enabled && typeof TokenConfig !== 'undefined' && TokenConfig.defaultEnabledModels) enabled = TokenConfig.defaultEnabledModels();
-    enabled = enabled || {};
-    const on = new Set(Object.keys(enabled).filter(id => enabled[id]).map(_canon));
-    const own = typeof OwnKeys !== 'undefined' ? OwnKeys.switchedOn() : [];
-    return [..._catalog().map(m => m.id).filter(id => id !== _autoId() && on.has(id) && planAllows(id)), ...own];
-  }
+  // Which models the user can use, and their names, are LLMConfig's: the
+  // NICE chat shares them. A card is one of those models.
+  const label = (id) => LLMConfig.label(id);
+  const provider = (id) => LLMConfig.provider(id);
+  const poolLabel = (id) => LLMConfig.poolLabel(id);
+  const planAllows = (id) => LLMConfig.planAllows(id);
+  const available = () => LLMConfig.available();
 
   /* ── Selection: the cards the next prompt goes to ── */
   function _readSelection() {

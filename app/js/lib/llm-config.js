@@ -1,6 +1,8 @@
 /* ═══════════════════════════════════════════════════════════════════
    NICE — LLM Config
-   Maps blueprint stats to functional LLM parameters.
+   Maps blueprint stats to functional LLM parameters, routes NICE Auto,
+   and says which models this user can use (available, planAllows) and
+   what to call them (label, provider, poolLabel).
 ═══════════════════════════════════════════════════════════════════ */
 
 const LLMConfig = (() => {
@@ -344,5 +346,50 @@ const LLMConfig = (() => {
     return { id: any ? any.id : 'gemini-2-5-flash', kind, via: 'fallback' };
   }
 
-  return { fromStats, forBlueprint, buildFallbackChain, canonicalize: _canonicalize, canonicalizeEnabledMap, CAPABILITY_CHAIN, MODEL_ALIASES, AUTO_ID, AUTO_PREFS, AUTO_STACK_CATEGORY, classifyPrompt, routeAuto };
+  /* ── The models this user can use, and what to call them ── */
+  function _catalog() {
+    return (typeof ModelCatalog !== 'undefined' && ModelCatalog.MODEL_CATALOG) || [];
+  }
+  function _entry(id) {
+    return (typeof ModelCatalog !== 'undefined' && ModelCatalog.getById) ? ModelCatalog.getById(id) : null;
+  }
+
+  const _own = (id) => typeof OwnKeys !== 'undefined' && OwnKeys.isOwnKey(id);
+  function label(id) { return _own(id) ? OwnKeys.label(id) : (_entry(id)?.name || id); }
+  function provider(id) { return _own(id) ? OwnKeys.providerLabel(id) : (_entry(id)?.provider || ''); }
+  function poolLabel(id) {
+    if (_own(id)) return '';
+    if (typeof TokenConfig === 'undefined' || TokenConfig.isFreeModel(id)) return 'Free';
+    const pool = TokenConfig.poolFor(id);
+    return (pool && TokenConfig.POOLS[pool] && TokenConfig.POOLS[pool].label) || 'Paid';
+  }
+
+  /* The plan can run the model: free models always, paid ones with Pro plus
+     the pool's add-on. The token balance is left out on purpose: an empty
+     pool keeps its card, and the server's 402 says so on that card. */
+  function planAllows(id) {
+    // The user's own key: their provider bills them, not a NICE plan.
+    if (_own(id)) return true;
+    if (typeof TokenConfig === 'undefined' || TokenConfig.isFreeModel(id)) return true;
+    if (typeof Subscription === 'undefined' || !Subscription.isPro || !Subscription.isPro()) return false;
+    const addon = TokenConfig.requiredAddon(TokenConfig.poolFor(id));
+    const addons = Subscription.getAddons ? Subscription.getAddons() : [];
+    return !addon || addons.includes(addon);
+  }
+
+  /* The models the user can pick, in catalog order: the ones switched on in
+     Settings that the plan can run, then the ones on the user's own keys
+     switched on in API keys (desktop app). NICE Auto routes between models
+     and is not one of them. The NICE chat's model menu and Space's cards. */
+  function available() {
+    let enabled = typeof State !== 'undefined' ? State.get('enabled_models') : null;
+    if (!enabled && typeof TokenConfig !== 'undefined' && TokenConfig.defaultEnabledModels) enabled = TokenConfig.defaultEnabledModels();
+    enabled = enabled || {};
+    const on = new Set(Object.keys(enabled).filter(id => enabled[id]).map(_canonicalize));
+    const own = typeof OwnKeys !== 'undefined' ? OwnKeys.switchedOn() : [];
+    return [..._catalog().map(m => m.id).filter(id => id !== AUTO_ID && on.has(id) && planAllows(id)), ...own];
+  }
+
+  return { fromStats, forBlueprint, buildFallbackChain, canonicalize: _canonicalize, canonicalizeEnabledMap, CAPABILITY_CHAIN, MODEL_ALIASES, AUTO_ID, AUTO_PREFS, AUTO_STACK_CATEGORY, classifyPrompt, routeAuto,
+    available, planAllows, label, provider, poolLabel };
 })();
