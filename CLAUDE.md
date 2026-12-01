@@ -375,13 +375,14 @@ const ModuleName = (() => {
 ```
 Modules are loaded via `<script>` tags in `app/index.html` in dependency order.
 
-### Lib Modules (`app/js/lib/`) — 72 modules
+### Lib Modules (`app/js/lib/`) — 73 modules
 | Module | File | Purpose |
 |--------|------|---------|
 | `State` | `state.js` | Pub/sub state store: `get/set/setBatched/on/off` |
 | `SB` | `supabase.js` | Supabase client wrapper: `db()`, `auth()`, `client` |
 | `Router` | `router.js` | Hash router with param extraction & page transitions; sole owner of main-nav highlighting (`.active` + `aria-current`), `syncNav()` after a `replaceState` |
 | `Utils` | `utils.js` | Shared utilities (esc, debounce, format, Captain's Log stardate) + `KEYS` constants |
+| `Markdown` | `markdown.js` | Reply rendering (`render`) shared by the NICE chat, Code, Space and the crew cards: fenced code held aside, everything else escaped first, http/https links only. Styles: the Markdown block in `app.css` (`.monitor-link`, `.monitor-code-block`, `.monitor-inline-code`, `.monitor-h`) |
 | `BlueprintUtils` | `blueprint-utils.js` | SSOT: rarity colors + computed agent rarity, slot labels + max slots, card-art ship classes, categories; crew labels shared by CrewView and the Schematic (`crewIdentity`, `crewRoleLabel`, `capabilityLabel`) |
 | `AuditLog` | `audit-log.js` | Persistent event logging (max 500 FIFO) |
 | `DataIO` | `data-io.js` | Export/import all NICE data as JSON |

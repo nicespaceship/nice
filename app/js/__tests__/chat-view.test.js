@@ -27,7 +27,6 @@ loadModule('views/chat.js');
 let messages = [];
 globalThis.PromptPanel = {
   messages: () => messages,
-  _md: (t) => `<p>${Utils.esc(t)}</p>`,
   toggle: vi.fn(),
   retryCard: vi.fn(),
 };

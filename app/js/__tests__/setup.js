@@ -109,6 +109,7 @@ globalThis.State = (() => {
 
 // Load real IIFE modules into global scope (order matters for dependencies)
 loadScriptGlobal('lib/utils.js');
+loadScriptGlobal('lib/markdown.js'); // reply rendering for the chat, Code, Space and crew cards
 loadScriptGlobal('lib/cost-utils.js'); // cost.js + analytics.js share these helpers; loadCostData reads State/SB at call-time
 loadScriptGlobal('lib/attachment-utils.js'); // pure leaf; agent-executor + ship-log call AttachmentUtils.buildUserContent
 loadScriptGlobal('lib/terminology.js');   // noun SSOT; command-palette + views read this

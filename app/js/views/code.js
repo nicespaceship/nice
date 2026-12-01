@@ -713,11 +713,7 @@ const CodeView = (() => {
     btn.innerHTML = busy ? STOP_ICON : SEND_ICON;
   }
 
-  function _md(text) {
-    return (typeof PromptPanel !== 'undefined' && typeof PromptPanel._md === 'function')
-      ? PromptPanel._md(text)
-      : _esc(text).replace(/\n/g, '<br>');
-  }
+  const _md = Markdown.render;
 
   function _msgHTML(m) {
     if (m.role === 'user') return `<div class="code-msg code-msg-user">${_esc(m.text)}${(m.files || []).length ? `<span class="code-msg-files">${_esc('Attached: ' + m.files.join(', '))}</span>` : ''}</div>`;

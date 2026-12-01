@@ -700,7 +700,6 @@ describe('CodeView in the desktop app', () => {
 
   it('sends a signed-in prompt to the chosen model and shows the reply', async () => {
     const send = vi.fn(async () => ({ text: 'Here is **the** answer', done: true }));
-    globalThis.PromptPanel = { _md: (t) => t.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>') };
     globalThis.AgentExecutor = { converse: vi.fn(() => ({ send })) };
     const { el } = await openWorkspace({ a: '' }, {}, { state: { user: { id: 'u1' } } });
     submitPrompt(el, 'what is this?');
@@ -716,7 +715,6 @@ describe('CodeView in the desktop app', () => {
     expect(send).toHaveBeenCalledWith('what is this?');
     expect(el.querySelector('.code-msg-user').textContent).toBe('what is this?');
     expect(el.querySelector('.code-msg-assistant strong').textContent).toBe('the');
-    delete globalThis.PromptPanel;
     expect(sendLabel(el)).toBe('Send');
   });
 

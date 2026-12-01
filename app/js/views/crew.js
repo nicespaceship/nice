@@ -321,10 +321,7 @@ const CrewView = (() => {
     return `<button type="submit" class="crew-send" aria-label="Send to ${Utils.escAttr(name)}">${SEND_ICON}</button>`;
   }
 
-  function _md(text) {
-    const md = (typeof PromptPanel !== 'undefined' && PromptPanel._md) ? PromptPanel._md : null;
-    return md ? md(text) : `<p>${_esc(text)}</p>`;
-  }
+  const _md = Markdown.render;
 
   function _replyHTML(reply, name) {
     // A lead's handoff: who got a part, then the summed-up answer once it is in.

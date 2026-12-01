@@ -25,7 +25,6 @@ loadModule('lib/model-catalog.js');
 loadModule('lib/chat-store.js');
 loadModule('views/nice-chat.js');
 
-globalThis.PromptPanel = { _md: (t) => `<p>${Utils.esc(t)}</p>` };
 globalThis.SpaceCards = {
   available: () => ['gemini-2-5-flash', 'grok-4-3'],
   label: (id) => ({ 'gemini-2-5-flash': 'Gemini 2.5 Flash', 'grok-4-3': 'Grok 4.3' }[id] || id),
@@ -132,7 +131,8 @@ describe('NiceChatView', () => {
     expect(calls[0].opts.tools).toEqual([]);
     expect(calls[0].blueprint.config.llm_engine).toBe('gemini-2-5-flash');
     expect(el.querySelector('.nc-msg-assistant .nc-who').textContent).toBe('Gemini 2.5 Flash');
-    expect(el.querySelector('.nc-msg-assistant .nc-md').textContent).toBe('Hi **there**');
+    expect(el.querySelector('.nc-msg-assistant .nc-md').textContent).toBe('Hi there');
+    expect(el.querySelector('.nc-msg-assistant .nc-md strong').textContent).toBe('there');
   });
 
   it('starts a chat inside the project it was sent from, and lists it there', async () => {
@@ -661,9 +661,6 @@ describe('NiceChatView web search', () => {
   });
 
   it('opens a link in a reply in the Browser panel too', async () => {
-    const md = PromptPanel._md;
-    PromptPanel._md = (t) => `<p>${Utils.esc(t).replace(/\[([^\]]+)\]\((https:[^)]+)\)/g, '<a href="$2" target="_blank" class="monitor-link">$1</a>')}</p>`;
-    onTestFinished(() => { PromptPanel._md = md; });
     mount('/');
     el.querySelector('#nc-browse').click();
     const read = new Map();

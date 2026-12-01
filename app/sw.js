@@ -21,6 +21,7 @@ const PRECACHE_ASSETS = [
   '/app/css/app.css',
   // Lib modules
   '/app/js/lib/state.js',
+  '/app/js/lib/markdown.js',
   '/app/js/lib/supabase.js',
   '/app/js/lib/router.js',
   '/app/js/lib/notify.js',
