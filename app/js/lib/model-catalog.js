@@ -11,7 +11,8 @@
    Consumed by:
      • app/js/views/vault.js — "AI Models" picker + re-exports as
        VaultView.MODEL_CATALOG for backwards compatibility
-     • app/js/views/agent-builder.js — derives LLM_PROVIDERS / LLM_MODELS
+     • LLM_MODELS / LLM_PROVIDERS (below) — the chat, Code, the agent
+       builder, the prompt panel and ModelIntel
      • app/js/views/settings.js — model-list checklist
      • app/js/views/docs.js — Models section table
      • scripts/build-pricing.mjs — marketing pricing page generator
@@ -29,6 +30,8 @@
     module.exports = factory();
   } else {
     root.ModelCatalog = factory();
+    root.LLM_MODELS = root.ModelCatalog.LLM_MODELS;
+    root.LLM_PROVIDERS = root.ModelCatalog.LLM_PROVIDERS;
   }
 }(typeof self !== 'undefined' ? self : this, function () {
 
@@ -110,5 +113,23 @@
     return (m && PROVIDER_COLORS[m.provider]) || FALLBACK_COLOR;
   }
 
-  return { MODEL_CATALOG, PROVIDER_COLORS, getById, listProviders, providerColor };
+  /* ── The model registry most callers read ─────────────────────
+     LLM_MODELS / LLM_PROVIDERS: the catalog in the shape the chat,
+     Code, the agent builder and the prompt panel use (label, a
+     provider id, capability flags). Browser scripts read them as
+     globals of the same name. */
+  const providerId = p => p.toLowerCase().replace(/\s/g, '');
+  const LLM_MODELS = MODEL_CATALOG.map(m => ({
+    id: m.id, label: m.name, provider: providerId(m.provider),
+    vision: m.vision === true,
+    pdf:    m.pdf    === true,
+    audio:  m.audio  === true,
+    video:  m.video  === true,
+  }));
+  const LLM_PROVIDERS = [...new Set(MODEL_CATALOG.map(m => m.provider))].map(p => {
+    const model = MODEL_CATALOG.find(m => m.provider === p);
+    return { id: providerId(p), name: p, icon: model?.icon || '🤖', color: '#666', url: '' };
+  });
+
+  return { MODEL_CATALOG, LLM_MODELS, LLM_PROVIDERS, PROVIDER_COLORS, getById, listProviders, providerColor };
 }));

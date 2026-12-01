@@ -23,7 +23,7 @@ function loadUMD(rel) {
   new Function('module', 'exports', code)(mod, mod.exports); // CommonJS branch
   return mod.exports;
 }
-const { MODEL_CATALOG, PROVIDER_COLORS, getById, listProviders, providerColor } = loadUMD('../lib/model-catalog.js');
+const { MODEL_CATALOG, LLM_MODELS, LLM_PROVIDERS, PROVIDER_COLORS, getById, listProviders, providerColor } = loadUMD('../lib/model-catalog.js');
 
 describe('ModelCatalog.MODEL_CATALOG — shape', () => {
   it('gives every entry the required presentation + capability fields', () => {
@@ -127,5 +127,36 @@ describe('ModelCatalog.providerColor — models on the user\'s own key', () => {
 
   it('falls back for a host of other makers\' models', () => {
     expect(providerColor('byo:groq:llama-x')).toBe(providerColor('no-such-model'));
+  });
+});
+
+describe('ModelCatalog.LLM_MODELS / LLM_PROVIDERS — the registry shape', () => {
+  it('gives one model per catalog entry with its label, provider id and strict capability flags', () => {
+    expect(LLM_MODELS.map(m => m.id)).toEqual(MODEL_CATALOG.map(m => m.id));
+    for (const m of LLM_MODELS) {
+      const src = MODEL_CATALOG.find(c => c.id === m.id);
+      expect(m.label).toBe(src.name);
+      expect(m.provider).toBe(src.provider.toLowerCase().replace(/\s/g, ''));
+      for (const flag of ['vision', 'pdf', 'audio', 'video']) expect(m[flag]).toBe(src[flag] === true);
+    }
+    expect(LLM_MODELS.find(m => m.id === 'kimi-k2-6').provider).toBe('moonshotai');
+  });
+
+  it('gives one provider per distinct catalog provider, with the icon of its first model', () => {
+    const names = [...new Set(MODEL_CATALOG.map(m => m.provider))];
+    expect(LLM_PROVIDERS.map(p => p.name)).toEqual(names);
+    for (const p of LLM_PROVIDERS) {
+      expect(p.id).toBe(p.name.toLowerCase().replace(/\s/g, ''));
+      expect(p.icon).toBe(MODEL_CATALOG.find(m => m.provider === p.name).icon);
+    }
+  });
+
+  it('sets the LLM_MODELS and LLM_PROVIDERS globals when loaded as a browser script', () => {
+    const code = readFileSync(resolve(__dir, '../lib/model-catalog.js'), 'utf-8');
+    const root = {};
+    new Function('module', 'self', code)(undefined, root);
+    expect(root.ModelCatalog.MODEL_CATALOG).toHaveLength(MODEL_CATALOG.length);
+    expect(root.LLM_MODELS).toBe(root.ModelCatalog.LLM_MODELS);
+    expect(root.LLM_PROVIDERS).toBe(root.ModelCatalog.LLM_PROVIDERS);
   });
 });

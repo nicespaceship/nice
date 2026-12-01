@@ -7,7 +7,7 @@ const AgentBuilderView = (() => {
   const title = 'Agent Builder';
   const _esc = Utils.esc;
 
-  /* Models now sourced from global LLM_MODELS — see bottom of file */
+  /* Models come from the LLM_MODELS global (ModelCatalog) */
 
   const TOOLS = [
     'Web Search','File Read','File Write','Code Exec','Database','API Call',
@@ -1230,20 +1230,6 @@ const AgentBuilderView = (() => {
     _buildBlueprintRow, _kebab, _resolveRoleSlug, _roleLabel, _mergeAgentWithBlueprint, _modelPinned,
     _ownModelOptions, _loadOwnModels, _setModel };
 })();
-
-/* ── LLM Provider / Model Registry (backwards-compatible aliases from MODEL_CATALOG) ── */
-const LLM_PROVIDERS = [...new Set((typeof VaultView !== 'undefined' ? VaultView.MODEL_CATALOG : []).map(m => m.provider))].map(p => {
-  const model = VaultView.MODEL_CATALOG.find(m => m.provider === p);
-  return { id: p.toLowerCase().replace(/\s/g, ''), name: p, icon: model?.icon || '🤖', color: '#666', url: '' };
-});
-
-const LLM_MODELS = (typeof VaultView !== 'undefined' ? VaultView.MODEL_CATALOG : []).map(m => ({
-  id: m.id, label: m.name, provider: m.provider.toLowerCase().replace(/\s/g, ''),
-  vision: m.vision === true,
-  pdf:    m.pdf    === true,
-  audio:  m.audio  === true,
-  video:  m.video  === true,
-}));
 
 function _getConnectedProviders() {
   // New system: NICE provides all models, so all providers are "connected"

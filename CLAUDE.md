@@ -513,7 +513,7 @@ Attachment capability flags (`vision` / `pdf` / `audio` / `video`) live on each 
 
 **Client ids outlive their models.** Saved chats, agents, settings and schedules carry the client id, so a replacement keeps the id and changes what it runs: `nice-ai`'s per-provider `*_MODEL_MAP` points it at the new upstream id, `ModelCatalog` gives it the new name (and keeps the old one in `was`, which old Space replies are matched by), `TokenConfig` and nice-ai's `MODEL_POOLS` / `MODEL_PRICING` carry its new price and weight, and model-watch's `wired` list names the new upstream id.
 
-Backwards-compatible `LLM_PROVIDERS` and `LLM_MODELS` globals derived from `MODEL_CATALOG` in `agent-builder.js`.
+The `LLM_PROVIDERS` and `LLM_MODELS` globals (the shape the chat, Code, the agent builder and the prompt panel read) are derived from `MODEL_CATALOG` in `model-catalog.js`.
 
 **An agent's model, picked by the user.** A team card's model menu saves the pick on the user's own agent (`Blueprints.setAgentModel`: `user_agents.config.llm_engine`, or the guest's local copy) with `config.model_chosen`, and drops any `model_profile.preferred`. MissionRunner's catalog fallback (`_keepChosenModel`) and the agent builder keep a chosen model (or an own-key one) over the catalog's; scheduled runs read `user_agents.config.llm_engine` directly. The catalog refresh at start (`resolveLiveAgent`) leaves such a model alone. NICE Auto resolves per run: ModelIntel in the app, nice-ai's free default on a schedule. A catalog agent with no row of the user's has no menu.
 
