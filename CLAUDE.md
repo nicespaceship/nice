@@ -61,7 +61,7 @@ NICE IS the LLM provider by default: users never need an API key, and NICE holds
 - **Two-step sign-in is enforced in the database.** Every public table with row security carries a restrictive `mfa_required` policy (`public.mfa_satisfied()`: aal2 when the account has a verified MFA factor), and `is_admin()` requires it too. A new table with row security needs the same policy: re-run the loop from `20261201000000_require_mfa_code.sql` in its migration. Edge functions that read with the service role check it themselves (`_shared/mfa.ts` in nice-functions).
 - **Migrations flow through CI only.** Write `supabase/migrations/<timestamp>_name.sql`, commit, push. The `supabase-migrate` GitHub Action applies it on push to main. Do NOT use the Supabase MCP `apply_migration` for committed migrations — it stamps `schema_migrations.version` with wall-clock time instead of the filename's timestamp, which desyncs local vs remote and the CI fails on the next push with "Remote migration versions not found in local migrations directory". MCP `execute_sql` is fine for ad-hoc reads and one-off non-migration writes; reserve `apply_migration` for emergency only, and always edit the schema_migrations row to use the local filename's timestamp afterwards.
 
-### Edge Functions (35)
+### Edge Functions (36)
 Verify the live list with `npx supabase functions list` — it drifts as integrations land.
 | Function | Purpose |
 |----------|---------|
@@ -80,6 +80,7 @@ Verify the live list with `npx supabase functions list` — it drifts as integra
 | `community-submit` | Community blueprint submission — runs the full gate stack server-side before inserting the `marketplace_listings` row |
 | `community-review` | 5-agent auto-reviewer that processes the submission queue; service-role-only, HS256, unaffected by ES256 sweep |
 | `browser-proxy` | Fetches web pages for agent browser tools; returns clean text |
+| `mfa-recovery` | Two-step recovery codes: `status`, `generate` (aal2 only, ten single-use codes stored as SHA-256 hashes in `mfa_recovery_codes`) and `use`, which spends a code, deletes the account's MFA factors (turning two-step off) and signs out its other sessions; five wrong codes per 15 minutes |
 | `model-watch` | Daily provider model-list poller — diffs against `provider_models`, alerts admins on new/removed/EOL'd models; detect-only, adoption stays human-gated. Fired by the `model_watch_daily` pg_cron job (06:30 UTC) with the vault `model_watch_secret` |
 | `*-oauth` (19) | OAuth 2.0 authorize/callback/disconnect flows, one per remote-MCP integration: `microsoft-oauth`, `hubspot-oauth`, `github-oauth`, `slack-oauth`, `linear-oauth`, `notion-oauth`, `stripe-oauth`, `atlassian-oauth`, `cloudflare-oauth`, `cf-browser-oauth`, `cf-builds-oauth`, `cf-observability-oauth`, `sentry-oauth`, `zapier-oauth`, `airtable-oauth`, `monday-oauth`, `klaviyo-oauth`, `miro-oauth`, `replicate-oauth` |
 
@@ -92,7 +93,7 @@ The Supabase project signs JWTs with **ES256** (asymmetric). Functions called di
 
 The function still validates the user internally via `supabase.auth.getUser()` — GoTrue handles ES256 natively.
 
-**Applied to:** `nice-ai`, `nice-media`, `nice-tts`, `mcp-gateway`, `blueprint-search`, `community-submit`, `stripe-portal`, `browser-proxy` (2026-04-20 sweep). `nice-media` and `nice-tts` were also patched to require strict internal `auth.getUser()` so `verify_jwt=false` doesn't open them to anonymous provider-credit abuse. `blueprint-search` is public by design (anon key + RLS). `browser-proxy` was rebuilt in the same sweep after being found undeployed. Not applicable: `stripe-webhook` (HMAC-signed, not JWT), the `*-oauth` functions (own flow), `community-review` (service-role only, HS256 unaffected), `gmail-mcp`/`calendar-mcp`/`drive-mcp`/`microsoft-graph-mcp` (invoked via `mcp-gateway`, not directly from client). Check the response body, not just the status code — the gateway only surfaces the `UNSUPPORTED_TOKEN_ALGORITHM` code in the body.
+**Applied to:** `nice-ai`, `nice-media`, `nice-tts`, `mcp-gateway`, `blueprint-search`, `community-submit`, `stripe-portal`, `browser-proxy` (2026-04-20 sweep), and `mfa-recovery` (2026-12-01). `nice-media` and `nice-tts` were also patched to require strict internal `auth.getUser()` so `verify_jwt=false` doesn't open them to anonymous provider-credit abuse. `blueprint-search` is public by design (anon key + RLS). `browser-proxy` was rebuilt in the same sweep after being found undeployed. Not applicable: `stripe-webhook` (HMAC-signed, not JWT), the `*-oauth` functions (own flow), `community-review` (service-role only, HS256 unaffected), `gmail-mcp`/`calendar-mcp`/`drive-mcp`/`microsoft-graph-mcp` (invoked via `mcp-gateway`, not directly from client). Check the response body, not just the status code — the gateway only surfaces the `UNSUPPORTED_TOKEN_ALGORITHM` code in the body.
 
 ### Database Tables
 37 tables (`SELECT table_name FROM information_schema.tables WHERE table_schema='public'`). The list drifts — verify before assuming a table does or doesn't exist.
@@ -135,6 +136,8 @@ The function still validates the user internally via `supabase.auth.getUser()` �
 | `team_invites` | Team-member invites by email |
 | `community_reports` | User reports on community/marketplace content (moderation input) |
 | `audit_log` | Server-side audit events (`type`, `description`, `metadata` per user) |
+| `mfa_recovery_codes` | Two-step recovery codes (SHA-256 hashes, `used_at`); service role only, written by `mfa-recovery` |
+| `mfa_recovery_attempts` | Wrong recovery codes per account, for `use_mfa_recovery_code`'s 5-per-15-minutes limit; service role only |
 
 > **`fuel_*` vs `token_*`:** there is ONE credit system — the **token** model (`token_balances` + `token_transactions`), per the "Token Credit System" section below. `fuel_usage` is NOT a credit system; it is per-call usage **telemetry** (one row per LLM call, written by `nice-ai`) feeding the Cost Tracker + Operations analytics. Do NOT re-add the dropped credit-imposters `fuel_purchases`, `fuel_transactions`, or `profiles.fuel_balance`.
 
