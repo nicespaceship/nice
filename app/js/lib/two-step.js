@@ -311,7 +311,7 @@ const TwoStep = (() => {
         } catch (x) {
           rErr.textContent = (x && x.message) || 'That recovery code did not work.';
           // A spent code can't be used again: leave reloading as the way on.
-          if (x && x.spent) { rInput.disabled = true; return; }
+          if (x && x.spent) { rInput.disabled = true; recoverForm.querySelector('[data-back]').disabled = true; return; }
           rSubmit.disabled = false;
           rInput.select();
         }

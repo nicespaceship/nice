@@ -191,6 +191,7 @@ describe('recovery codes', () => {
     await flush(); await flush();
     expect(recover.querySelector('.two-step-error').textContent).toContain('Reload the page');
     expect(recover.querySelector('input').disabled).toBe(true);
+    expect(recover.querySelector('[data-back]').disabled).toBe(true);
     expect(document.getElementById('two-step-ask')).toBeTruthy();
     expect(settled).toBe(false);
   });
