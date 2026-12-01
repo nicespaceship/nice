@@ -9,6 +9,14 @@ const jwt = (payload) => 'x.' + b64(payload) + '.y';
 const VERIFIED = { id: 'f1', factor_type: 'totp', status: 'verified', created_at: '2026-12-01T00:00:00Z' };
 const flush = () => new Promise((r) => setTimeout(r));
 
+const httpError = (body) => ({ message: 'Edge Function returned a non-2xx status code', context: { json: async () => body } });
+
+function stubFns(reply) {
+  const invoke = vi.fn(async (name, { body }) => reply(body));
+  globalThis.SB.client.functions = { invoke };
+  return invoke;
+}
+
 function stubMfa(overrides = {}) {
   const mfa = {
     listFactors: vi.fn(async () => ({ data: { all: [], totp: [] }, error: null })),
@@ -90,6 +98,96 @@ describe('TwoStep.openSetup', () => {
     stubMfa({ enroll: vi.fn(async () => ({ data: { id: 'n', totp: { qr_code: 'data:x', secret: '<img src=x onerror=alert(1)>' } }, error: null })) });
     await TwoStep.openSetup();
     expect(document.querySelector('.two-step-secret img')).toBeNull();
+  });
+});
+
+describe('recovery codes', () => {
+  const session = { access_token: jwt({ aal: 'aal1' }), user: { factors: [VERIFIED] } };
+
+  it('setup shows ten new codes once two-step is on, and the page hears when they are saved', async () => {
+    stubMfa();
+    const codes = Array.from({ length: 10 }, (_, i) => `AAAA-BBBB-CCCC-000${i}`);
+    const invoke = stubFns((b) => (b.action === 'generate' ? { data: { codes }, error: null } : { data: {}, error: null }));
+    const heard = vi.fn();
+    document.addEventListener(TwoStep.EVENT, heard);
+    await TwoStep.openSetup();
+    type('123456');
+    await submit(); await flush();
+    expect(invoke).toHaveBeenCalledWith('mfa-recovery', { body: { action: 'generate' } });
+    const items = [...document.querySelectorAll('.two-step-codes li')].map((li) => li.textContent);
+    expect(items).toEqual(codes);
+    const calls = heard.mock.calls.length;
+    document.querySelector('[data-done]').click();
+    await flush();
+    expect(document.getElementById('two-step-codes')).toBeNull();
+    expect(heard.mock.calls.length).toBeGreaterThan(calls);
+    document.removeEventListener(TwoStep.EVENT, heard);
+  });
+
+  it('setup still turns on, with a warning, when codes cannot be made', async () => {
+    stubMfa();
+    stubFns(() => ({ data: null, error: httpError({ error: 'boom' }) }));
+    await TwoStep.openSetup();
+    type('123456');
+    await submit(); await flush();
+    expect(document.getElementById('two-step-codes')).toBeNull();
+    expect(Notify.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'warning', message: expect.stringContaining('Security') }));
+  });
+
+  it('escapes the codes', async () => {
+    const p = TwoStep.showCodes(['<img src=x onerror=alert(1)>']);
+    expect(document.querySelector('.two-step-codes img')).toBeNull();
+    document.querySelector('[data-done]').click();
+    await p;
+  });
+
+  it('a recovery code gets a held sign-in in and refreshes the session', async () => {
+    stubMfa();
+    const refreshSession = vi.fn(async () => ({ data: {}, error: null }));
+    globalThis.SB.client.auth.refreshSession = refreshSession;
+    const invoke = stubFns(() => ({ data: { ok: true }, error: null }));
+    const p = TwoStep.ask(session);
+    document.querySelector('[data-recover]').click();
+    const recover = document.querySelector('.two-step-recover');
+    expect(recover.hidden).toBe(false);
+    expect(document.activeElement.id).toBe('two-step-recover-code');
+    recover.querySelector('input').value = 'abcd-efgh-jkmn-pqrs';
+    recover.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush(); await flush();
+    expect(invoke).toHaveBeenCalledWith('mfa-recovery', { body: { action: 'use', code: 'abcd-efgh-jkmn-pqrs' } });
+    expect(refreshSession).toHaveBeenCalled();
+    await expect(p).resolves.toBe(true);
+    expect(document.getElementById('two-step-ask')).toBeNull();
+  });
+
+  it('a wrong recovery code keeps the dialog open with the server\'s reason', async () => {
+    stubMfa();
+    stubFns(() => ({ data: null, error: httpError({ error: "That recovery code didn't work." }) }));
+    const p = TwoStep.ask(session);
+    document.querySelector('[data-recover]').click();
+    const recover = document.querySelector('.two-step-recover');
+    recover.querySelector('input').value = 'ABCDEFGHJKMNPQRS';
+    recover.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush(); await flush();
+    expect(recover.querySelector('.two-step-error').textContent).toBe("That recovery code didn't work.");
+    expect(recover.querySelector('[type="submit"]').disabled).toBe(false);
+    document.querySelector('[data-back]').click();
+    expect(document.querySelector('.two-step-recover').hidden).toBe(true);
+    document.querySelector('[data-signout]').click();
+    await expect(p).resolves.toBe(false);
+  });
+
+  it('a recovery code of the wrong length is refused without calling the server', async () => {
+    stubMfa();
+    const invoke = stubFns(() => ({ data: {}, error: null }));
+    TwoStep.ask(session);
+    document.querySelector('[data-recover]').click();
+    const recover = document.querySelector('.two-step-recover');
+    recover.querySelector('input').value = '1234';
+    recover.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush();
+    expect(invoke).not.toHaveBeenCalled();
+    expect(recover.querySelector('.two-step-error').textContent).toContain('16');
   });
 });
 
