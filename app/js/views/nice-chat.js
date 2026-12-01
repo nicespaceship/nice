@@ -18,6 +18,9 @@ const NiceChatView = (() => {
 
   let _el = null;
   let _route = null;        // { kind: 'home' | 'project' | 'chat', id }
+  // The prompt takes focus once, when the page first draws. A repaint (a
+  // store change, another tab, a model list) never moves focus.
+  let _autofocus = false;
   let _onStore = null;
   let _onModels = null;
   let _draft = {};          // per-place text not sent yet, so a redraw keeps it
@@ -95,6 +98,7 @@ const NiceChatView = (() => {
     else if (p.startsWith('/project/')) _route = { kind: 'project', id: params && params.id };
     else _route = { kind: 'home', id: null };
     _sideUrl = null; _sideReading = null; _sideError = null; _sideNotice = null; _sideBack = []; _sideFwd = [];
+    _autofocus = true;
 
     el.classList.add('view-no-scroll');
     el.addEventListener('click', _onClick);
@@ -295,7 +299,9 @@ const NiceChatView = (() => {
     // Never pull focus out of a box the user is typing in elsewhere (a
     // sidebar rename that started before this page drew).
     const typing = document.activeElement && document.activeElement !== document.body && document.activeElement.matches('input, textarea, [contenteditable="true"]');
-    if (!typing && (_route.kind !== 'chat' || !ChatStore.messages(_route.id).length)) input.focus({ preventScroll: true });
+    const first = _autofocus;
+    _autofocus = false;
+    if (first && !typing && (_route.kind !== 'chat' || !ChatStore.messages(_route.id).length)) input.focus({ preventScroll: true });
   }
 
   function _mountModel() {

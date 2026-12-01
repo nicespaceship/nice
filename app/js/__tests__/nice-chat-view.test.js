@@ -1135,3 +1135,16 @@ describe('NiceChatView chat header and menu', () => {
     confirm.mockRestore();
   });
 });
+
+describe('NiceChatView focus', () => {
+  it('focuses the prompt when the page first draws, and a repaint never moves focus', () => {
+    mount('/');
+    expect(document.activeElement).toBe(el.querySelector('#nc-input'));
+    const elsewhere = document.createElement('button');
+    document.body.appendChild(elsewhere);
+    elsewhere.focus();
+    ChatStore.createProject('Elsewhere');
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
+  });
+});
