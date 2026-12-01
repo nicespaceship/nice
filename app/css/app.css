@@ -4917,11 +4917,6 @@ html:not([data-theme]) .app-main,
 }
 .monitor-compare-pick:hover { background:var(--accent); color:var(--bg); }
 .monitor-compare-kept { align-self:flex-start; font-size:var(--text-xs); font-weight:var(--fw-bold); color:var(--color-success); }
-.monitor-link {
-  color:var(--accent); text-decoration:underline;
-  text-underline-offset:2px; word-break:break-all;
-}
-.monitor-link:hover { opacity:.8; }
 .monitor-card-meta {
   margin-top:12px; padding-top:8px;
   font-family:var(--font-b); font-size:var(--text-2xs);
@@ -4947,7 +4942,12 @@ html:not([data-theme]) .app-main,
   transition:opacity .15s;
 }
 .monitor-retry-btn:hover { opacity:.85; }
-/* Code blocks */
+/* Markdown replies (Markdown.render): the NICE chat, Code, Space and crew cards */
+.monitor-link {
+  color:var(--accent); text-decoration:underline;
+  text-underline-offset:2px; word-break:break-all;
+}
+.monitor-link:hover { opacity:.8; }
 .monitor-code-block {
   background:var(--bg); border:1px solid var(--border); border-radius:6px;
   padding:12px 16px; margin:10px 0; overflow-x:auto;
@@ -4967,7 +4967,6 @@ html:not([data-theme]) .app-main,
   background:var(--bg-alt); border:1px solid var(--border); border-radius:3px;
   padding:1px 5px; font-family:var(--font-b); font-size:.82em;
 }
-/* Markdown headers in monitor */
 .monitor-h {
   font-family:var(--font-b); margin:14px 0 6px; color:var(--accent);
   font-size:.95rem; letter-spacing:var(--tracking-normal);

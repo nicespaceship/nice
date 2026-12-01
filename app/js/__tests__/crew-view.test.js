@@ -320,13 +320,8 @@ describe('CrewView', () => {
       expect(card(1).getAttribute('aria-busy')).toBe('true');
       expect(card(1).querySelector('.crew-status').textContent).toContain('Working…');
       expect(card(1).querySelector('.crew-send').getAttribute('aria-label')).toBe('Stop Orders & Payments');
-      PromptPanel._md = (t) => '<p>' + t.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>') + '</p>';
-      try {
-        convos[0].sends[0].resolve({ text: '**42** pre-orders', done: true });
-        await flush();
-      } finally {
-        delete PromptPanel._md;
-      }
+      convos[0].sends[0].resolve({ text: '**42** pre-orders', done: true });
+      await flush();
       const log = card(1).querySelector('.crew-log');
       expect(log.textContent).toContain('How many pre-orders came in?');
       expect(log.querySelector('.crew-reply strong').textContent).toBe('42');
