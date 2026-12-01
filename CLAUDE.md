@@ -375,13 +375,14 @@ const ModuleName = (() => {
 ```
 Modules are loaded via `<script>` tags in `app/index.html` in dependency order.
 
-### Lib Modules (`app/js/lib/`) — 72 modules
+### Lib Modules (`app/js/lib/`) — 73 modules
 | Module | File | Purpose |
 |--------|------|---------|
 | `State` | `state.js` | Pub/sub state store: `get/set/setBatched/on/off` |
 | `SB` | `supabase.js` | Supabase client wrapper: `db()`, `auth()`, `client` |
 | `Router` | `router.js` | Hash router with param extraction & page transitions; sole owner of main-nav highlighting (`.active` + `aria-current`), `syncNav()` after a `replaceState` |
 | `Utils` | `utils.js` | Shared utilities (esc, debounce, format, Captain's Log stardate) + `KEYS` constants |
+| `Markdown` | `markdown.js` | Reply rendering (`render`) shared by the NICE chat, Code, Space and the crew cards: fenced code held aside, everything else escaped first, http/https links only. Styles: the Markdown block in `app.css` (`.monitor-link`, `.monitor-code-block`, `.monitor-inline-code`, `.monitor-h`) |
 | `BlueprintUtils` | `blueprint-utils.js` | SSOT: rarity colors + computed agent rarity, slot labels + max slots, card-art ship classes, categories; crew labels shared by CrewView and the Schematic (`crewIdentity`, `crewRoleLabel`, `capabilityLabel`) |
 | `AuditLog` | `audit-log.js` | Persistent event logging (max 500 FIFO) |
 | `DataIO` | `data-io.js` | Export/import all NICE data as JSON |
@@ -513,7 +514,7 @@ Attachment capability flags (`vision` / `pdf` / `audio` / `video`) live on each 
 
 **Client ids outlive their models.** Saved chats, agents, settings and schedules carry the client id, so a replacement keeps the id and changes what it runs: `nice-ai`'s per-provider `*_MODEL_MAP` points it at the new upstream id, `ModelCatalog` gives it the new name (and keeps the old one in `was`, which old Space replies are matched by), `TokenConfig` and nice-ai's `MODEL_POOLS` / `MODEL_PRICING` carry its new price and weight, and model-watch's `wired` list names the new upstream id.
 
-Backwards-compatible `LLM_PROVIDERS` and `LLM_MODELS` globals derived from `MODEL_CATALOG` in `agent-builder.js`.
+The `LLM_PROVIDERS` and `LLM_MODELS` globals (the shape the chat, Code, the agent builder and the prompt panel read) are derived from `MODEL_CATALOG` in `model-catalog.js`.
 
 **An agent's model, picked by the user.** A team card's model menu saves the pick on the user's own agent (`Blueprints.setAgentModel`: `user_agents.config.llm_engine`, or the guest's local copy) with `config.model_chosen`, and drops any `model_profile.preferred`. MissionRunner's catalog fallback (`_keepChosenModel`) and the agent builder keep a chosen model (or an own-key one) over the catalog's; scheduled runs read `user_agents.config.llm_engine` directly. The catalog refresh at start (`resolveLiveAgent`) leaves such a model alone. NICE Auto resolves per run: ModelIntel in the app, nice-ai's free default on a schedule. A catalog agent with no row of the user's has no menu.
 

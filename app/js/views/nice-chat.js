@@ -196,11 +196,7 @@ const NiceChatView = (() => {
       </div>`;
   }
 
-  function _md(text) {
-    return (typeof PromptPanel !== 'undefined' && typeof PromptPanel._md === 'function')
-      ? PromptPanel._md(text)
-      : `<p>${_esc(text).replace(/\n/g, '<br>')}</p>`;
-  }
+  const _md = Markdown.render;
 
   function _msgHTML(chat, m) {
     if (m.role === 'user') {

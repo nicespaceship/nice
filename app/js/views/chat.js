@@ -40,10 +40,7 @@ const ChatView = (() => {
     return typeof Subscription !== 'undefined' && Subscription.isPro ? Subscription.isPro() : false;
   }
 
-  function _md(text) {
-    const md = (typeof PromptPanel !== 'undefined' && PromptPanel._md) ? PromptPanel._md : null;
-    return md ? md(text) : `<p>${_esc(text)}</p>`;
-  }
+  const _md = Markdown.render;
 
   // NICE's [ACTION]/[EXEC]/[THEME] markers are commands, not prose. Parse
   // the ACTION buttons here without PromptPanel's side effects (it applies

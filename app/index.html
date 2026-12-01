@@ -520,6 +520,7 @@
 <script src="./vendor/supabase-js-2.119.2.js"></script>
 <script defer src="./js/lib/state.js?v=55"></script>
 <script defer src="./js/lib/utils.js?v=55"></script>
+<script defer src="./js/lib/markdown.js?v=55"></script>
 <script defer src="./js/lib/cost-utils.js?v=55"></script>
 <script defer src="./js/lib/cselect.js?v=55"></script>
 <script defer src="./js/lib/attachment-utils.js?v=55"></script>
@@ -552,11 +553,6 @@
 <script defer src="./js/views/profile.js?v=55"></script>
 <script defer src="./js/views/alerts.js?v=55"></script>
 <script defer src="./js/views/agents.js?v=55"></script>
-<!-- vault.js must load BEFORE agent-builder.js — agent-builder captures
-     ModelCatalog.MODEL_CATALOG into `LLM_MODELS` as a const at
-     script-execute time, and that capture goes through VaultView's
-     re-export. model-catalog.js loads earlier in the lib block and
-     defines the data; this block just preserves consumer ordering. -->
 <script defer src="./js/views/vault.js?v=55"></script>
 <script defer src="./js/views/agent-builder.js?v=55"></script>
 <script defer src="./js/views/spaceship-builder.js?v=55"></script>
