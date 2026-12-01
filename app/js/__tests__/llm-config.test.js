@@ -631,39 +631,39 @@ describe('LLMConfig: the models this user can use', () => {
   };
   const pro = (addons = []) => { globalThis.Subscription = { isPro: () => true, getAddons: () => addons }; };
 
-  describe('LLMConfig.available: the models this user can use', () => {
+  beforeEach(() => {
+    globalThis.Subscription = { isPro: () => false, getAddons: () => [] };
+    State.set('enabled_models', ALL_ON);
+  });
+  afterEach(() => { delete globalThis.Subscription; State.set('token_balance', null); });
+
+  describe('LLMConfig.available', () => {
     it('gives a free user only the free card', () => {
       expect(LLMConfig.available()).toEqual(['gemini-2-5-flash']);
     });
-  
+
     it('adds the models a Pro plan and its add-ons can run, in catalog order, never NICE Auto', () => {
       pro(['claude']);
       expect(LLMConfig.available()).toEqual(['gemini-2-5-flash', 'grok-4-3', 'deepseek-v4-flash', 'claude-4-6-sonnet']);
     });
-  
+
     it('leaves out models switched off in Settings', () => {
       pro(['claude', 'premium']);
       State.set('enabled_models', { 'gemini-2-5-flash': true, 'grok-4-3': false, 'gpt-5-4-pro': true });
       expect(LLMConfig.available()).toEqual(['gemini-2-5-flash', 'gpt-5-4-pro']);
     });
-  
+
     it('reads retired model ids under their current names', () => {
       State.set('enabled_models', { 'gemini-2.5-flash': true });
       expect(LLMConfig.available()).toEqual(['gemini-2-5-flash']);
     });
-  
+
     it('keeps a card whose pool ran dry: the 402 explains it on the card', () => {
       pro();
       State.set('token_balance', { pools: { standard: { allowance: 1000, used: 1000, purchased: 0 } } });
       expect(LLMConfig.available()).toContain('grok-4-3');
     });
   });
-
-  beforeEach(() => {
-    globalThis.Subscription = { isPro: () => false, getAddons: () => [] };
-    State.set('enabled_models', ALL_ON);
-  });
-  afterEach(() => { delete globalThis.Subscription; State.set('token_balance', null); });
 
   describe('LLMConfig.label, provider and poolLabel', () => {
     it('names NICE models from the catalog and prices them by pool', () => {
