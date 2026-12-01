@@ -45,15 +45,11 @@ const NiceChatView = (() => {
 
   /* ── Models ── */
   function _models() {
-    const list = (typeof SpaceCards !== 'undefined' && SpaceCards.available) ? SpaceCards.available() : [];
+    const list = LLMConfig.available();
     return list.length ? list : [DEFAULT_MODEL];
   }
 
-  function _label(id) {
-    if (typeof SpaceCards !== 'undefined' && SpaceCards.label) return SpaceCards.label(id);
-    const m = typeof ModelCatalog !== 'undefined' && ModelCatalog.MODEL_CATALOG ? ModelCatalog.MODEL_CATALOG.find(x => x.id === id) : null;
-    return (m && m.name) || id;
-  }
+  const _label = (id) => LLMConfig.label(id);
 
   function _canon(id) {
     return (typeof LLMConfig !== 'undefined' && LLMConfig.canonicalize) ? LLMConfig.canonicalize(id) : id;

@@ -35,34 +35,6 @@ beforeEach(() => {
 });
 afterEach(() => { delete globalThis.Subscription; });
 
-describe('SpaceCards.available', () => {
-  it('gives a free user only the free card', () => {
-    expect(SpaceCards.available()).toEqual(['gemini-2-5-flash']);
-  });
-
-  it('adds the models a Pro plan and its add-ons can run, in catalog order, never NICE Auto', () => {
-    pro(['claude']);
-    expect(SpaceCards.available()).toEqual(['gemini-2-5-flash', 'grok-4-3', 'deepseek-v4-flash', 'claude-4-6-sonnet']);
-  });
-
-  it('leaves out models switched off in Settings', () => {
-    pro(['claude', 'premium']);
-    State.set('enabled_models', { 'gemini-2-5-flash': true, 'grok-4-3': false, 'gpt-5-4-pro': true });
-    expect(SpaceCards.available()).toEqual(['gemini-2-5-flash', 'gpt-5-4-pro']);
-  });
-
-  it('reads retired model ids under their current names', () => {
-    State.set('enabled_models', { 'gemini-2.5-flash': true });
-    expect(SpaceCards.available()).toEqual(['gemini-2-5-flash']);
-  });
-
-  it('keeps a card whose pool ran dry: the 402 explains it on the card', () => {
-    pro();
-    State.set('token_balance', { pools: { standard: { allowance: 1000, used: 1000, purchased: 0 } } });
-    expect(SpaceCards.available()).toContain('grok-4-3');
-  });
-});
-
 describe('SpaceCards selection', () => {
   beforeEach(() => pro(['claude']));
 

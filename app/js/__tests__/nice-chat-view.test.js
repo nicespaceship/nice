@@ -26,10 +26,9 @@ loadModule('lib/chat-store.js');
 loadModule('views/nice-chat.js');
 
 globalThis.PromptPanel = { _md: (t) => `<p>${Utils.esc(t)}</p>` };
-globalThis.SpaceCards = {
-  available: () => ['gemini-2-5-flash', 'grok-4-3'],
-  label: (id) => ({ 'gemini-2-5-flash': 'Gemini 2.5 Flash', 'grok-4-3': 'Grok 4.3' }[id] || id),
-};
+// The models this user can use (LLMConfig, from setup.js), fixed for these tests.
+LLMConfig.available = () => ['gemini-2-5-flash', 'grok-4-3'];
+LLMConfig.label = (id) => ({ 'gemini-2-5-flash': 'Gemini 2.5 Flash', 'grok-4-3': 'Grok 4.3' }[id] || id);
 globalThis.AuthModal = { open: vi.fn() };
 
 let path = '/';
