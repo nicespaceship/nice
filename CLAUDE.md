@@ -1,5 +1,7 @@
 # NICE™ — Project Guide
 
+> **This repository is the archive.** Since the cutover on 2026-12-02, La Forge's live app lives in [LaForgeOS/laforge](https://github.com/LaForgeOS/laforge) at laforgeos.com, and that repository owns the Supabase migrations. nicespaceship.ai forwards every path to laforgeos.com (`_redirects`, with `app/sw-retire.js` removing the old service worker). `api.nicespaceship.ai` (Supabase's custom domain, which Google sign-in uses) and `billing.nicespaceship.ai` (Stripe) stay in service. This repository keeps Blueprints; its deploy only serves the forward, and its migrate workflow is off.
+
 ## Branding
 - **La Forge** = the app (renamed 2026-11-28; laforgeos.com, "OS" for open source). Its two parts keep their names: **NICE** (the chat, and the assistant: "Ask NICE…") and **Code**. Page titles, sign-in, logos, favicons, app icons, the manifest, the desktop window and product sentences say La Forge. "NICE Auto", the NICE theme names and the billing plan names ("NICE Pro", the add-ons, which must match Stripe's product names) still say NICE. The mark is the forged cube (`assets/laforge/`, `#icon-laforge` in `app/index.html`); the wordmark is Geist SemiBold. Never reference Star Trek in public copy: "La Forge" is French for "the forge". Identifiers, routes, localStorage keys, the `NICE` global and the desktop `productName` (it names the data folder that holds saved keys) keep "nice".
 - **NICE** = the chat part of La Forge (it was the product's name until 2026-11-28; it stood for Neural Intelligence Command Engine)
@@ -59,7 +61,7 @@ NICE IS the LLM provider by default: users never need an API key, and NICE holds
 - Region: `us-west-1`
 - **Catalog is the three-layer schema** (the legacy single `blueprints` table was dropped in the #604 rebuild — do NOT reference it): `capabilities` (capability layer) → `agent_blueprints` (role + capability) → `spaceship_blueprints` (+ `ship_slots` for crew). Each blueprint table is partitioned via the `scope` column: `catalog` (seed library), `community` (user-published), `system` (internal/reviewer). Counts drift — verify with `SELECT scope, COUNT(*) FROM spaceship_blueprints GROUP BY scope;` (and the same on `agent_blueprints`). As of 2026-06-10: spaceships 53 catalog / 2 community / 1 system; agents 166 catalog / 65 community / 5 system.
 - **Two-step sign-in is enforced in the database.** Every public table with row security carries a restrictive `mfa_required` policy (`public.mfa_satisfied()`: aal2 when the account has a verified MFA factor), and `is_admin()` requires it too. A new table with row security needs the same policy: re-run the loop from `20261201000000_require_mfa_code.sql` in its migration. Edge functions that read with the service role check it themselves (`_shared/mfa.ts` in nice-functions).
-- **Migrations flow through CI only.** Write `supabase/migrations/<timestamp>_name.sql`, commit, push. The `supabase-migrate` GitHub Action applies it on push to main. Do NOT use the Supabase MCP `apply_migration` for committed migrations — it stamps `schema_migrations.version` with wall-clock time instead of the filename's timestamp, which desyncs local vs remote and the CI fails on the next push with "Remote migration versions not found in local migrations directory". MCP `execute_sql` is fine for ad-hoc reads and one-off non-migration writes; reserve `apply_migration` for emergency only, and always edit the schema_migrations row to use the local filename's timestamp afterwards.
+- **Migrations flow through CI only, in LaForgeOS/laforge** (since 2026-12-02; this repository's copy is frozen and its workflow disabled). Write `supabase/migrations/<timestamp>_name.sql` there, commit, push. Its `supabase-migrate` GitHub Action applies it on push to main. Do NOT use the Supabase MCP `apply_migration` for committed migrations — it stamps `schema_migrations.version` with wall-clock time instead of the filename's timestamp, which desyncs local vs remote and the CI fails on the next push with "Remote migration versions not found in local migrations directory". MCP `execute_sql` is fine for ad-hoc reads and one-off non-migration writes; reserve `apply_migration` for emergency only, and always edit the schema_migrations row to use the local filename's timestamp afterwards.
 
 ### Edge Functions (36)
 Verify the live list with `npx supabase functions list` — it drifts as integrations land.
@@ -600,8 +602,8 @@ GitHub Actions (`.github/workflows/ci.yml`): Node 20 → `npm ci` → security a
 - `mcp-gateway` auto-refreshes expired OAuth tokens before tool calls
 - **Two Google apps.** "Sign in with Google" (Supabase Auth) uses a sign-in-only Google Cloud project, published for everyone, that asks only for email and profile. The integrations use the `nice-spaceship` project, which stays in Testing until Google verifies its scopes (Testing expires refresh tokens after 7 days and admits only listed test users).
 - **Integration scopes** (`GOOGLE_SCOPES` in the `google-oauth` function, nice-functions):
-  - `https://www.googleapis.com/auth/gmail.modify` — full mailbox access except delete
-  - `https://www.googleapis.com/auth/calendar` — full calendar access
+  - `https://www.googleapis.com/auth/gmail.readonly` — read mail
+  - `https://www.googleapis.com/auth/calendar.readonly` — read calendars and events
   - `https://www.googleapis.com/auth/drive.file` — files created or opened by the app
 - Write tools are gated by `ShipBehaviors.approvalMode` — in `review` mode, any tool whose name matches the `SIDE_EFFECT_PATTERNS` list in `agent-executor.js` triggers an inline approval prompt before execution
 - Domain-wide delegation fallback for @nicespaceship.com internal users
@@ -662,7 +664,7 @@ Before adding constants, arrays, or configuration, check if a source already exi
 
 ## Deployment
 - **Platform**: Cloudflare Pages (auto-deploy from `main` branch)
-- **Domains**: `nicespaceship.ai` (app), `nicespaceship.com` (community site, built and deployed from the private `NiceSpaceship/nicespaceship.com` repo)
+- **Domains**: `laforgeos.com` (the live app, deployed from LaForgeOS/laforge), `nicespaceship.ai` (forwards to laforgeos.com), `nicespaceship.com` (community site, built and deployed from the private `NiceSpaceship/nicespaceship.com` repo)
 - **Repo**: `github.com/nicespaceship/nice`
 - **Supabase**: merging a change in the private edge-function repo deploys the functions it touched, through that repo's GitHub Actions workflow, so merging a functions PR ships it. Billing (`stripe-*`), sign-in (`*-oauth`) and `delete-account` deploy only when that workflow is run by hand. By hand from a laptop: `npx supabase functions deploy <name> --no-verify-jwt` (needs `npx supabase login`). The function count drifts (see the Edge Functions table above); the source is proprietary and not in this repo.
 - **Stripe**: 9 live products — NICE Pro + Claude Add-on + Premium Add-on + 6 top-up packs (Standard/Claude/Premium × Boost/Max), all wired via `StripeConfig` SSOT
