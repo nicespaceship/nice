@@ -36,6 +36,23 @@ describe('DataIO', () => {
     HTMLAnchorElement.prototype.click = origClick;
   });
 
+  it('leaves the signed-in session out of the export', async () => {
+    localStorage.setItem('nice-chats-u1', '{"chats":[]}');
+    localStorage.setItem('nice-auth', '{"refresh_token":"secret"}');
+    localStorage.setItem('nice-auth-code-verifier', 'v');
+    let capturedBlob = null;
+    globalThis.URL.createObjectURL = vi.fn((blob) => { capturedBlob = blob; return 'blob:test'; });
+    globalThis.URL.revokeObjectURL = vi.fn();
+    const origClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function() {};
+    globalThis.DataIO.exportData();
+    HTMLAnchorElement.prototype.click = origClick;
+    const keys = Object.keys(JSON.parse(await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsText(capturedBlob); })).localStorage);
+    expect(keys).toContain('nice-chats-u1');
+    expect(keys).not.toContain('nice-auth');
+    expect(keys).not.toContain('nice-auth-code-verifier');
+  });
+
   it('importData should reject invalid JSON gracefully', async () => {
     const badFile = new File(['not json at all'], 'bad.json', { type: 'application/json' });
 
