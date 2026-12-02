@@ -360,8 +360,8 @@ const SecurityView = (() => {
 
     // Export Data button
     el.querySelector('#sec-export-data')?.addEventListener('click', () => {
-      if (typeof DataIO !== 'undefined' && DataIO.exportAll) {
-        DataIO.exportAll();
+      if (typeof DataIO !== 'undefined' && DataIO.exportData) {
+        DataIO.exportData();
       } else {
         if (typeof Notify !== 'undefined') Notify.send({ title: 'Export', message: 'Data export module not available.', type: 'error' });
       }
