@@ -11,7 +11,9 @@ const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws') || {};
 
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
+// Only this computer can reach it unless HOST says otherwise.
+const HOST = process.env.HOST || '127.0.0.1';
 const ROOT = path.resolve(__dirname, '..');
 const WATCH_DIRS = ['app/js', 'app/css'];
 
@@ -26,10 +28,16 @@ const RELOAD_SCRIPT = `<script>(function(){var ws=new WebSocket('ws://'+location
 
 // HTTP server
 const server = http.createServer((req, res) => {
-  let urlPath = decodeURIComponent(req.url.split('?')[0]);
+  let urlPath;
+  try { urlPath = decodeURIComponent(req.url.split('?')[0]); }
+  catch { res.writeHead(400); res.end('Bad request'); return; }
   if (urlPath.endsWith('/')) urlPath += 'index.html';
 
-  const filePath = path.join(ROOT, urlPath);
+  // Never serve a file outside the project (../ or an encoded %2e%2e%2f).
+  const filePath = path.resolve(ROOT, '.' + path.sep + urlPath);
+  if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
+    res.writeHead(403); res.end('Forbidden'); return;
+  }
   const ext = path.extname(filePath).toLowerCase();
 
   fs.readFile(filePath, (err, data) => {
@@ -60,15 +68,15 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`[dev-server] http://localhost:${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`[dev-server] http://${HOST}:${PORT}`);
   console.log(`[dev-server] Watching: ${WATCH_DIRS.join(', ')}`);
 });
 
 // WebSocket server for reload notifications
 let wss;
 try {
-  wss = new WebSocketServer({ port: PORT + 1 });
+  wss = new WebSocketServer({ port: PORT + 1, host: HOST });
 } catch {
   // ws module not installed — use polling fallback message
   console.log('[dev-server] WebSocket (ws) module not found. Install with: npm i -D ws');
