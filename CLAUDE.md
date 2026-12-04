@@ -141,7 +141,7 @@ The function still validates the user internally via `supabase.auth.getUser()` �
 | `mfa_recovery_codes` | Two-step recovery codes (SHA-256 hashes, `used_at`); service role only, written by `mfa-recovery` |
 | `mfa_recovery_attempts` | Wrong recovery codes per account, for `use_mfa_recovery_code`'s 5-per-15-minutes limit; service role only |
 
-> **`fuel_*` vs `token_*`:** there is ONE credit system — the **token** model (`token_balances` + `token_transactions`), per the "Token Credit System" section below. `fuel_usage` is NOT a credit system; it is per-call usage **telemetry** (one row per LLM call, written by `nice-ai`) feeding the Cost Tracker + Operations analytics. Do NOT re-add the dropped credit-imposters `fuel_purchases`, `fuel_transactions`, or `profiles.fuel_balance`.
+> **`fuel_*` vs `token_*` vs `credit_*`:** there is ONE credit system at a time: the **token** model (`token_balances` + `token_transactions`) until the switch to billing by real tokens, then the **dollar** model (`credit_balances` + `credit_holds` + `credit_transactions`), per the "Billing by real tokens" section below. `fuel_usage` is NOT a credit system; it is per-call usage **telemetry** (one row per LLM call, written by `nice-ai`) feeding the Cost Tracker + Operations analytics. Do NOT re-add the dropped credit-imposters `fuel_purchases`, `fuel_transactions`, or `profiles.fuel_balance`.
 
 ## Mission Ontology (SSOT)
 Locked 2026-04-23 after the mission/workflow audit. Four primitives, no overlap. Every new feature in this space MUST fit this model; if it doesn't, revise the ontology explicitly — don't smuggle a fifth primitive.
@@ -527,20 +527,41 @@ The `LLM_PROVIDERS` and `LLM_MODELS` globals (the shape the chat, Code, the agen
 
 **NICE Auto (per-message chat routing).** The prompt panel's model dropdown defaults to `nice-auto`, resolved client-side per message by `LLMConfig.routeAuto`: the active stack's `niceAutoRouting` wins for categories it explicitly declares; otherwise a preference ladder routes by prompt kind (code / longcontext / reasoning / writing / casual). **Ladders never leave the free + standard pools** — Claude/Premium models are reachable through Auto only via a stack-declared route. Casual chat always lands on free Gemini Flash. Space hides the dropdown: its prompt goes to the selected model cards, never through Auto. This is a separate resolver from per-agent LLMs (`LLMConfig.forBlueprint` + ModelIntel): agents keep their assigned models, and the server-side `nice-auto` alias in `nice-ai` stays reserved for NICE-1.
 
-### Token Credit System
-- **One token balance**, bought in packs (no plans or add-ons since 2026-12-03); packs never expire. `TokenConfig` (packs, prices) and `StripeConfig` are the SSOT.
+### Billing by real tokens
+Ben, 2026-12-04 ("La Forge: billing by real tokens"). Built in five steps: the database (LaForgeOS/laforge#98, live), nice-ai and mission-executor (nice-functions#55), purchases (nice-functions#56), the app (LaForgeOS/laforge#99), and the switch. **Until the switch, per-message token billing (below) is what runs.** The new path is behind `CREDIT_BILLING` in the functions' secrets: unset or `off` is nobody; `on` is everyone; a comma list of user ids is those users (the live test). LaForgeOS/laforge#99 merges at the switch, after the conversion runs; the per-user live test runs on its Cloudflare preview.
+- **A reply costs the text tokens it really used**, at the provider's rate × 2 (`MODEL_PRICING` in nice-ai, mirrored by `TokenConfig.MODELS[*].pricing` and `TokenConfig.MARKUP`), from one balance in **dollars kept in micros** (1,000,000 = $1).
+  - Thinking is charged as output, so effort levels have no prices of their own.
+  - Cached input is charged at the provider's cached rate (`CACHED_INPUT_PRICING`).
+  - A web search adds the provider's fee × 2 (`SEARCH_FEE`).
+  - Free models (Gemini 3.5 Flash-Lite, Gemma 4) and models on the user's own keys cost nothing.
+- **Tables** (`credit_balances`, `credit_holds`, `credit_transactions`):
+  - Every function is service_role only: `credit_hold`, `extend_credit_hold`, `credit_settle`, `credit_release`, `release_expired_credit_holds` (pg_cron, every 5 minutes), the dollar `credit_topup` and `reverse_credit_topup`, and `convert_token_balances`. The conversion runs once, at the switch.
+  - Users read their own balance and ledger. `token_balances` and `token_transactions` stay as history.
+- **nice-ai** (`_shared/credit.ts`):
+  - **At send:** holds the most a reply could cost (the input estimate with a 25% margin, plus the output limit) under the balance row's lock, and shrinks the output limit to what was held.
+  - **While streaming:** extends the hold every 2 minutes. A hold expires 30 minutes after its last extension.
+  - **At the end:** charges the provider's real counts, never more than the hold; any excess goes in `over_hold_micros` on the ledger.
+  - **Stopped streams:** a stream cut short pays its input and what it wrote. A failure before any of the provider's own data returns the hold.
+  - **Not enough credit:** a reply that can't hold even a short answer moves to the free model (`auto_downgrade`), or gets 402 `insufficient_credit`. A scheduled step gets 402 and the run fails with that reason.
+  - **The cost:** returned as `cost: { micros, tokens_in, tokens_out, cached, thinking, searches }`, in the reply's JSON or a stream's last `event: cost`.
+- **The app:**
+  - Model menus show the rate per 1M tokens and about what a short message costs (`LLMConfig.costLabel`).
+  - Under each reply: "1,240 in · 380 out · $0.0016". Old replies keep their token price.
+  - The chat shows "About $X for this message" above its buttons once an estimate passes 5¢ (`TokenConfig.ESTIMATE_LINE_MICROS`). Code asks before a step estimated over 5¢: Continue / Always allow (that model, this conversation) / Stop, asked in Bypass permissions too.
+  - The Billing page is in dollars, and the balance is `credit_balances` (`State` key `token_balance`).
+- **Purchases:**
+  - Whole dollars from $5 to $1,000 through `stripe-tokens`, with today's volume discount kept as bonus credit: none up to $10, rising to 10% at $25 ($25 gets $27.50) and 25% from $50.
+  - `_shared/credit-packs.ts` and `TokenConfig.bonusCents` mirror each other.
+  - A token or pack purchase paid after a user's switch is credited what was paid. Refunds reverse whichever balance the session filled.
+- **Conversion** (at the switch): each user's remaining tokens become dollars at their average paid rate, up to the tokens they paid for, and at 2¢ beyond that. Old pack links are priced from a price-id → cents table passed in.
+
+### Token Credit System (until the switch)
+- **One token balance**, bought in packs (no plans or add-ons since 2026-12-03); packs never expire. `TokenConfig` (packs, prices) and `StripeConfig` are the SSOT on main until LaForgeOS/laforge#99 merges.
 - Free models (Gemini 3.5 Flash-Lite, Gemma 4) cost nothing, with no limit.
-- **A message's price** is the model's, or its effort level's (`_shared/effort.ts` in nice-functions, mirrored by `TokenConfig.effortLevels` / `weightFor`).
-- **Price by size** (2026-12-04): that price covers the message's input up to the model's block; each further block, or part of one, adds the price again, for the same model and effort level. The reply's allowance is unchanged.
-  - Blocks: 4K tokens (Gemini 4 Carbon), 8K (Sonnet, Opus, Fable, GPT-6.2 Astra, GPT-6.2 Sol, Grok), 16K (GPT-6.1 Terra, Mistral Large 4, GPT-5.3 Codex), 32K (GPT-OSS, DeepSeek, Kimi, Mistral Small 4), 64K (GPT-6 Luna, Haiku, Nemotron). Each keeps a worst-case message (a full block plus a 2,000-token reply, or the longest measured at that level) at or under half its charge at the 2¢/token pack rate.
-  - The input is estimated the same way in the app (`TokenConfig.inputBlocks`) and in nice-ai (`_shared/blocks.ts`): the conversation's messages without the system prompt, at 4 characters a token, an image at 1,600 tokens and any other file at 3,000. Change both together; their tests share the same vectors.
-  - nice-ai charges its own count. The NICE chat shows the total above its buttons for a message over one block ("Long message: 3 × 4 tokens = 12 tokens") and sends the total it showed as `max_charge`; a message that would cost more is refused before the model runs (409 `price_changed`, with its price), so it never costs more than shown. A long retry asks first.
-  - **Long steps** (2026-12-04): an agent step (Code) sends the conversation so far, so it grows. `AgentExecutor` prices each paid step (`_stepCap`): up to `ASK_ABOVE_BLOCKS` (2) blocks it goes out capped at twice the price; a longer step waits for `opts.onCostAsk`, which Code shows in the conversation ("This step is long: 3 × 4 tokens = 12 tokens", Continue / Always allow for this conversation / Stop, asked in Bypass permissions too: it is money, not file safety; an Always allow covers that model at that price, so a pricier model asks again), and goes out capped at the total shown. A step nice-ai counts higher comes back 409 with its price and is asked about once more. Code's model menu says "N–2N tokens a step, asks before more".
-  - Scheduled missions have no one to ask: `mission-executor` sends `max_blocks: 2`, nice-ai refuses a longer paid step before the model runs (409 `step_too_long`, checked after the balance gate, so a step `auto_downgrade` moves to the free model goes on), and the run fails with that reason in its result.
-  - nice-ai returns `price: { base, blocks, total }` in a stream's first `meta` event or in the reply's JSON; the reply shows the total.
+- **A message's price** is the model's, or its effort level's (`_shared/effort.ts` in nice-functions).
+- **Price by size** (2026-12-04): that price covers the message's input up to the model's block (4K to 64K tokens by model); each further block adds the price again. The chat shows the total for a message over one block and sends it as `max_charge` (nice-ai refuses more, 409 `price_changed`); Code asks before a step over 2 blocks; scheduled missions send `max_blocks: 2` (409 `step_too_long`). Billing by real tokens replaces all of it.
 - Models on the user's own keys cost no tokens.
-- `nice-ai` checks the balance against the message's full price before calling the model (402 if it's short, or a downgrade to the free model when the app allows it).
-- Usage is tracked per request, fire-and-forget: a debit (`debit_pool`) for paid models, plus a `fuel_usage` telemetry row for every call (free and paid) that feeds the Cost Tracker and Operations analytics.
+- Usage is tracked per request: a debit (`debit_pool`) for paid models, plus a `fuel_usage` telemetry row for every call (free and paid).
 
 ### Key localStorage Keys
 | Key | Purpose |
