@@ -528,15 +528,17 @@ The `LLM_PROVIDERS` and `LLM_MODELS` globals (the shape the chat, Code, the agen
 **NICE Auto (per-message chat routing).** The prompt panel's model dropdown defaults to `nice-auto`, resolved client-side per message by `LLMConfig.routeAuto`: the active stack's `niceAutoRouting` wins for categories it explicitly declares; otherwise a preference ladder routes by prompt kind (code / longcontext / reasoning / writing / casual). **Ladders never leave the free + standard pools** — Claude/Premium models are reachable through Auto only via a stack-declared route. Casual chat always lands on free Gemini Flash. Space hides the dropdown: its prompt goes to the selected model cards, never through Auto. This is a separate resolver from per-agent LLMs (`LLMConfig.forBlueprint` + ModelIntel): agents keep their assigned models, and the server-side `nice-auto` alias in `nice-ai` stays reserved for NICE-1.
 
 ### Token Credit System
-- Three independent pools: **Standard**, **Claude**, **Premium** — each tied to its own subscription
-- Gemini 3.5 Flash-Lite is free and unlimited for everyone (no pool)
-- NICE Pro ($9.99/mo) → 1,000 Standard tokens/month + non-flagship models
-- Claude Add-on (+$9.99/mo) → 500 Claude tokens/month + Sonnet 5.5 / Opus 5.5
-- Premium Add-on (+$9.99/mo) → 500 Premium tokens/month + GPT-6.2 Astra / GPT-6.2 Sol / Gemini 4 Carbon
-- Top-ups (Pro only): Boost ($29.99) and Max ($49.99) packs per pool, never expire
-- `StripeConfig` ([app/js/lib/stripe-config.js](app/js/lib/stripe-config.js)) is SSOT for all product/price/payment-link IDs
-- `nice-ai` checks the matching pool before premium calls (402 if insufficient)
-- Usage tracked per request, fire-and-forget: a pool debit (`debit_pool`) for paid models, plus a `fuel_usage` telemetry row for every call (free + paid) that feeds the Cost Tracker + Operations analytics
+- **One token balance**, bought in packs (no plans or add-ons since 2026-12-03); packs never expire. `TokenConfig` (packs, prices) and `StripeConfig` are the SSOT.
+- Free models (Gemini 3.5 Flash-Lite, Gemma 4) cost nothing, with no limit.
+- **A message's price** is the model's, or its effort level's (`_shared/effort.ts` in nice-functions, mirrored by `TokenConfig.effortLevels` / `weightFor`).
+- **Price by size** (2026-12-04): that price covers the message's input up to the model's block; each further block, or part of one, adds the price again, for the same model and effort level. The reply's allowance is unchanged.
+  - Blocks: 4K tokens (Gemini 4 Carbon), 8K (Sonnet, Opus, Fable, GPT-6.2 Astra, GPT-6.2 Sol, Grok), 16K (GPT-6.1 Terra, Mistral Large 4, GPT-5.3 Codex), 32K (GPT-OSS, DeepSeek, Kimi, Mistral Small 4), 64K (GPT-6 Luna, Haiku, Nemotron). Each keeps a worst-case message (a full block plus a 2,000-token reply, or the longest measured at that level) at or under half its charge at the 2¢/token pack rate.
+  - The input is estimated the same way in the app (`TokenConfig.inputBlocks`) and in nice-ai (`_shared/blocks.ts`): the conversation's messages without the system prompt, at 4 characters a token, an image at 1,600 tokens and any other file at 3,000. Change both together; their tests share the same vectors.
+  - The NICE chat shows the total beside Send for a message over one block ("Long message: 3 × 4 tokens = 12 tokens") and sends that block count as `blocks`. nice-ai charges base × the smaller of its own count and the quote, so a message never costs more than shown.
+  - nice-ai returns `price: { base, blocks, total }` in a stream's first `meta` event or in the reply's JSON; the reply shows the total.
+- Models on the user's own keys cost no tokens.
+- `nice-ai` checks the balance against the message's full price before calling the model (402 if it's short, or a downgrade to the free model when the app allows it).
+- Usage is tracked per request, fire-and-forget: a debit (`debit_pool`) for paid models, plus a `fuel_usage` telemetry row for every call (free and paid) that feeds the Cost Tracker and Operations analytics.
 
 ### Key localStorage Keys
 | Key | Purpose |
