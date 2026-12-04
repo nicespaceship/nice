@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     # Pinned: Playwright 1.58 has no Chromium build for ubuntu-latest (26.04).
