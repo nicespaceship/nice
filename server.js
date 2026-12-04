@@ -20,10 +20,22 @@ const MIME = {
 };
 
 const ROOT = __dirname;
+// Only this computer can reach it unless HOST says otherwise.
+const HOST = process.env.HOST || '127.0.0.1';
+
+// A path inside the project, or null for one that leaves it (../ or %2e%2e%2f).
+function inside(base, p) {
+  const full = path.resolve(base, '.' + path.sep + p);
+  return full.startsWith(ROOT + path.sep) ? full : null;
+}
 
 http.createServer((req, res) => {
-  let p = decodeURIComponent(url.parse(req.url).pathname);
-  let filePath = path.join(ROOT, p);
+  let p;
+  try { p = decodeURIComponent(url.parse(req.url).pathname); }
+  catch { res.writeHead(400, { 'Content-Type': 'text/plain' }); return res.end('Bad request'); }
+  if (p.endsWith('/')) p += 'index.html';
+  let filePath = inside(ROOT, p);
+  if (!filePath) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end('Forbidden'); }
 
   // Serve index.html for directory requests
   if (!path.extname(filePath)) {
@@ -38,7 +50,7 @@ http.createServer((req, res) => {
 
   // Website fallback: resolve from www/ directory
   if (!fs.existsSync(filePath)) {
-    const wp = path.join(ROOT, 'www', p);
+    const wp = inside(path.join(ROOT, 'www'), p) || filePath;
     if (fs.existsSync(wp)) filePath = wp;
     else if (fs.existsSync(wp + '.html')) filePath = wp + '.html';
     else if (fs.existsSync(path.join(wp, 'index.html'))) filePath = path.join(wp, 'index.html');
@@ -54,6 +66,6 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-cache' });
     res.end(data);
   });
-}).listen(PORT, () => {
-  console.log(`Static server running → http://localhost:${PORT}`);
+}).listen(PORT, HOST, () => {
+  console.log(`Static server running → http://${HOST}:${PORT}`);
 });

@@ -35,7 +35,7 @@ const server = http.createServer((req, res) => {
 
   // Never serve a file outside the project (../ or an encoded %2e%2e%2f).
   const filePath = path.resolve(ROOT, '.' + path.sep + urlPath);
-  if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
+  if (!filePath.startsWith(ROOT + path.sep)) {
     res.writeHead(403); res.end('Forbidden'); return;
   }
   const ext = path.extname(filePath).toLowerCase();
